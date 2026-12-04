@@ -54,7 +54,7 @@ Everything lives under `lib/evilution/`.
 | `Config`, `Config::*` | Merge `.evilution.yml` + CLI flags + env, validate, freeze. | `config.rb`, `config/sources.rb`, `config/validators/*` |
 | `Runner`, `Runner::*` | Orchestrate the whole run. Each stage is its own collaborator. | `runner.rb`, `runner/*` |
 | `AST`, `Subject` | Prism parse, find method subjects, source surgery, pattern matching, heredoc spans. | `ast/parser.rb`, `ast/source_surgeon.rb`, `subject.rb` |
-| `Mutator`, `Mutator::Operator::*` | 155 operators (default profile) that emit byte-edits; registry + profiles. | `mutator/base.rb`, `mutator/registry.rb`, `mutator/operator/*` |
+| `Mutator`, `Mutator::{Classes,Modules,Syntax}` | 155 operators (default profile) grouped by Ruby class, module, or syntax. | `mutator/base.rb`, `mutator/registry.rb`, `mutator/<category>/<group>/*.rb` |
 | `Mutation` | An immutable mutation record (original/mutated sources, slice, location, parse status). | `mutation.rb` |
 | `SpecResolver`, `SpecSelector` | Map a source file to its covering spec files (layout heuristics + explicit mappings). | `spec_resolver.rb`, `spec_selector.rb` |
 | `Isolation::{Fork,InProcess}`, `ProcessSupervisor` | Run one mutation's tests in isolation; process-group lifecycle, sandboxing, TERM/KILL ladder. | `isolation/fork.rb`, `process_supervisor.rb` |
@@ -74,7 +74,9 @@ Most directories under `lib/evilution/` have a parent file of the same name
 
 - **Every child requires its parent.** A file in `runner/` starts with
   `require_relative "../runner"`, a file in `cli/commands/` with
-  `require_relative "../commands"`, and so on down the tree.
+  `require_relative "../commands"`, and so on down the tree. Mutation
+  groups and operators only require their parent when its namespace is missing,
+  so the gem entry point can load them without circular require warnings.
 - **A parent declares its namespace before requiring its children.** Usually
   the class or module is defined first and children are required at the
   bottom. Where the parent's own body needs its children loaded first (for
@@ -309,14 +311,18 @@ class that owns it.
 
 A mutator is a `Prism::Visitor` subclass that emits byte-range edits.
 
-1. **Create the operator** in `lib/evilution/mutator/operator/<name>.rb`:
+1. **Create the operator** in `lib/evilution/mutator/<category>/<group>/<name>.rb`.
+   Use `classes` for Ruby classes, `modules` for Ruby modules, and `syntax` for
+   language constructs and operations. An integer literal operator goes in
+   `lib/evilution/mutator/classes/integer/`. Use `mutator/classes/integer.rb`
+   as a template for a new group.
 
    ```ruby
    # frozen_string_literal: true
 
-   require_relative "../operator"
+   require_relative "../integer" unless defined?(Evilution::Mutator::Classes::Integer)
 
-   class Evilution::Mutator::Operator::MyThing < Evilution::Mutator::Base
+   class Evilution::Mutator::Classes::Integer::MyThing < Evilution::Mutator::Base
      def visit_integer_node(node)          # a Prism visit_*_node hook
        add_mutation(
          offset: node.location.start_offset,
@@ -416,16 +422,22 @@ A mutator is a `Prism::Visitor` subclass that emits byte-range edits.
      `ConcernRedeclaration.skipping?` instead of blanked -- a class that
      includes the concern later needs the whole machine.
 
-2. **Require it** in `lib/evilution.rb` alongside the other
-   `require_relative "evilution/mutator/operator/..."` lines.
+2. **Require it** in `lib/evilution/mutator/<category>/<group>.rb` with
+   `require_relative "<group>/<name>"`. Keep the operator entries in alphabetical
+   order. For a new group, add it to its category loader, such as
+   `lib/evilution/mutator/classes.rb`, in alphabetical order.
 
 3. **Register it** in `lib/evilution/mutator/registry.rb`: add the class to the
    `default` list (runs in every profile) — or, for an aggressive operator meant
    only for `profile: strict`, to `STRICT_EXTRA_OPERATORS` instead.
 
-4. **Test it** under `spec/evilution/mutator/operator/<name>_spec.rb`, mirroring an
-   existing operator spec. Adding an operator to the `default` profile shifts
-   mutation scores and is a **MINOR** version bump (see [versioning.md](versioning.md)).
+4. **Test it** under `spec/evilution/mutator/<category>/<group>/<name>_spec.rb`,
+   mirroring an existing operator spec. In
+   `spec/evilution/mutator/registry_spec.rb`, insert the class in registration
+   order in `expected_operators` or `strict_only_operators`. Update the default
+   count or the extra count in the `for_profile("strict")` test. Adding a
+   `default` operator shifts mutation scores and requires a **MINOR** bump
+   (see [versioning.md](versioning.md)).
 
 ## How to add a new reporter
 
@@ -464,11 +476,10 @@ A reporter is `.new(**opts)` + `#call(summary) -> String`. It consumes a frozen
    **and** in `lib/evilution/runner.rb` (the runner requires reporters
    independently, near the bottom of the file).
 
-3. **Wire the dispatch** in `Runner::ReportPublisher#build_reporter`
-   (`runner/report_publisher.rb`): add a `when :csv` branch returning your class,
-   and a matching `require_relative "../reporter/csv"` at the top. If the output
-   should go to a file rather than stdout, extend the `#publish` write branch
-   (only `:html` writes a file today; every other format is `$stdout.puts`ed).
+3. **Wire the dispatch.** Add `require_relative "../reporter/csv"` to
+   `runner/report_publisher.rb` and instantiate the reporter in a `when :csv`
+   branch in `#build_reporter`.
+   `#deliver` uses stdout or `--output`. HTML goes to `evilution-report.html`.
 
 4. **Advertise the value.** There is no strict format allowlist to update —
    `config.format` is only `to_sym`'d, not validated — but update the

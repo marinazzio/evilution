@@ -1,12 +1,24 @@
 # frozen_string_literal: true
 
+require_relative "support/fresh_ruby_process"
+
 RSpec.describe Evilution do
+  include FreshRubyProcess
+
   it "has a version number" do
     expect(Evilution::VERSION).not_to be nil
   end
 
   it "defines the Error class" do
     expect(Evilution::Error).to be < StandardError
+  end
+
+  it "loads the mutator without circular require warnings" do
+    _, stderr, status = run_in_fresh_ruby('$VERBOSE = true; require "evilution"')
+    warnings = stderr.lines.grep(/circular require/).grep(%r{evilution[/\\]mutator[/\\]})
+
+    expect(status.success?).to be(true), stderr
+    expect(warnings).to be_empty, warnings.first.to_s
   end
 
   describe ".project_base_dir" do
