@@ -476,11 +476,10 @@ A reporter is `.new(**opts)` + `#call(summary) -> String`. It consumes a frozen
    **and** in `lib/evilution/runner.rb` (the runner requires reporters
    independently, near the bottom of the file).
 
-3. **Wire the dispatch** in `Runner::ReportPublisher#build_reporter`
-   (`runner/report_publisher.rb`): add a `when :csv` branch returning your class,
-   and a matching `require_relative "../reporter/csv"` at the top. If the output
-   should go to a file rather than stdout, extend the `#publish` write branch
-   (only `:html` writes a file today; every other format is `$stdout.puts`ed).
+3. **Wire the dispatch.** Add `require_relative "../reporter/csv"` to
+   `runner/report_publisher.rb` and instantiate the reporter in a `when :csv`
+   branch in `#build_reporter`.
+   `#deliver` uses stdout or `--output`. HTML goes to `evilution-report.html`.
 
 4. **Advertise the value.** There is no strict format allowlist to update —
    `config.format` is only `to_sym`'d, not validated — but update the
