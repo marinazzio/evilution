@@ -3,9 +3,8 @@
 require "stringio"
 
 RSpec.describe Evilution::Runner::TestLikeTargets do
-  subject(:check) { described_class.new(spec_files: spec_files, stream: stream) }
+  subject(:check) { described_class.new(stream: stream) }
 
-  let(:spec_files) { [] }
   let(:stream) { StringIO.new }
 
   describe "#call" do
@@ -19,6 +18,18 @@ RSpec.describe Evilution::Runner::TestLikeTargets do
 
     it "returns the targets named like a Minitest file starting with test_" do
       expect(check.call(["test/test_bar.rb"])).to eq(["test/test_bar.rb"])
+    end
+
+    it "returns a test_-prefixed target nested below a test directory" do
+      expect(check.call(["test/unit/test_bar.rb"])).to eq(["test/unit/test_bar.rb"])
+    end
+
+    # A test_ prefix is the Minitest convention only inside a test directory;
+    # elsewhere it is an ordinary name for code, such as a TestResult model.
+    it "ignores a test_-prefixed target outside a test directory" do
+      files = ["app/models/test_result.rb", "lib/evilution/integration/test_unit.rb", "test_helper.rb"]
+
+      expect(check.call(files)).to eq([])
     end
 
     # Only the file name counts: a helper under spec/support is often mutated
@@ -43,43 +54,34 @@ RSpec.describe Evilution::Runner::TestLikeTargets do
       )
     end
 
-    it "says the target is mutated as code and suggests the comma-separated --spec" do
+    # A repeated --spec adds to the list, so naming only the test-looking
+    # targets is enough; repeating every spec already passed (all of a
+    # --spec-dir, say) would bury the one file that matters.
+    it "says the target is mutated as code and suggests adding only it to --spec" do
       check.call(["spec/bar_spec.rb"])
 
       expect(stream.string).to eq(
         "[evilution] spec/bar_spec.rb looks like a test file but was given as a file to mutate, so evilution " \
-        "mutates it as code. To run several spec files, pass them to --spec comma-separated: " \
-        "--spec spec/bar_spec.rb\n"
+        "mutates it as code. To run it as a spec instead, add --spec spec/bar_spec.rb " \
+        "(MCP: add it to the spec array).\n"
       )
     end
 
-    context "when spec files were passed too" do
-      let(:spec_files) { ["spec/foo_spec.rb"] }
+    it "suggests every test-looking target comma-separated in a single --spec" do
+      check.call(["spec/a_spec.rb", "lib/foo.rb", "test/test_b.rb"])
 
-      it "suggests the spec files passed followed by the test-looking targets" do
-        check.call(["lib/foo.rb", "spec/bar_spec.rb"])
-
-        expect(stream.string).to end_with("--spec spec/foo_spec.rb,spec/bar_spec.rb\n")
-      end
-    end
-
-    context "when a test-looking target was also passed as a spec file" do
-      let(:spec_files) { ["spec/foo_spec.rb", "spec/bar_spec.rb"] }
-
-      it "suggests it once" do
-        check.call(["spec/bar_spec.rb"])
-
-        expect(stream.string).to end_with("--spec spec/foo_spec.rb,spec/bar_spec.rb\n")
-      end
+      expect(stream.string).to end_with(
+        "To run them as specs instead, add --spec spec/a_spec.rb,test/test_b.rb (MCP: add them to the spec array).\n"
+      )
     end
 
     it "writes to stderr by default" do
-      expect { described_class.new(spec_files: []).call(["spec/bar_spec.rb"]) }
+      expect { described_class.new.call(["spec/bar_spec.rb"]) }
         .to output(%r{spec/bar_spec\.rb looks like a test file}).to_stderr
     end
 
     it "prints nothing when no target looks like a test file" do
-      expect(check.call(["lib/foo.rb", "app/models/test_result.rb.erb"])).to eq([])
+      expect(check.call(["lib/foo.rb", "app/models/test_result.rb"])).to eq([])
       expect(stream.string).to eq("")
     end
   end

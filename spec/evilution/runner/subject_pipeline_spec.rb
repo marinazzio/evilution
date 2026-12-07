@@ -169,6 +169,37 @@ RSpec.describe Evilution::Runner::SubjectPipeline do
     end
   end
 
+  describe "#report_test_like_targets" do
+    it "is empty before it runs" do
+      config = Evilution::Config.new(target_files: ["spec/foo_spec.rb"], quiet: true, skip_config_file: true)
+
+      expect(described_class.new(config, parser: parser).test_like_target_files).to eq([])
+    end
+
+    it "warns about the targets named like test files and remembers them" do
+      config = Evilution::Config.new(
+        target_files: ["lib/foo.rb", "spec/foo_spec.rb"], quiet: true, skip_config_file: true
+      )
+      pipeline = described_class.new(config, parser: parser)
+
+      expect { pipeline.report_test_like_targets }
+        .to output(%r{\A\[evilution\] spec/foo_spec\.rb looks like a test file}).to_stderr
+      expect(pipeline.test_like_target_files).to eq(["spec/foo_spec.rb"])
+    end
+
+    # The check needs only the file names, so it runs before #call: a spec
+    # file passed by mistake is reported even when #call then raises because
+    # no subject matched the target.
+    it "reports without parsing any target" do
+      config = Evilution::Config.new(target_files: ["spec/missing_spec.rb"], quiet: true, skip_config_file: true)
+      unparsing = instance_double(Evilution::AST::Parser)
+      pipeline = described_class.new(config, parser: unparsing)
+
+      expect { pipeline.report_test_like_targets }.to output(/missing_spec\.rb/).to_stderr
+      expect(pipeline.test_like_target_files).to eq(["spec/missing_spec.rb"])
+    end
+  end
+
   describe "#parsed_subjects" do
     it "is empty before #call" do
       config = Evilution::Config.new(target_files: [], quiet: true, baseline: false, skip_config_file: true)

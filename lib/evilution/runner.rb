@@ -64,18 +64,14 @@ class Evilution::Runner
   # The cache keys a subject apart from the rest of its file, which takes
   # every subject of the file, whether this run mutates it or not.
   #
-  # Target files named like test files are warned about here, before the
+  # Target files named like test files are warned about first, before the
   # long part of the run, so a spec file passed by mistake can be fixed
   # without waiting for the report.
   def discover_subjects
+    subject_pipeline.report_test_like_targets
     subjects = subject_pipeline.call
     cache.index(subject_pipeline.parsed_subjects) if cache
-    @test_like_target_files = test_like_targets.call(subject_pipeline.target_files)
     subjects
-  end
-
-  def test_like_targets
-    Evilution::Runner::TestLikeTargets.new(spec_files: config.spec_files)
   end
 
   def mutation_planner
@@ -149,7 +145,7 @@ class Evilution::Runner
       target_file_count: outcome.target_file_count,
       infra_retried: execution.infra_retried,
       uncovered_code: subject_pipeline.uncovered_code,
-      test_like_target_files: @test_like_target_files || [],
+      test_like_target_files: subject_pipeline.test_like_target_files,
       baseline_failures: baseline_result ? baseline_result.failures : [],
       timings: run_timings(phases, baseline_result, execution)
     )
@@ -322,7 +318,6 @@ require_relative "worker_database"
 require_relative "child_output"
 require_relative "runner/subject_pipeline"
 require_relative "runner/target_spec_audit"
-require_relative "runner/test_like_targets"
 require_relative "runner/mutation_planner"
 require_relative "runner/isolation_resolver"
 require_relative "runner/baseline_runner"

@@ -138,9 +138,9 @@ RSpec.describe Evilution::Runner do
         expect(runner.call.test_like_target_files).to eq([@spec_target])
       end
 
-      it "warns on stderr with the comma-separated --spec to use instead" do
+      it "warns on stderr with the --spec to add instead" do
         expect { runner.call }.to output(
-          %r{#{Regexp.escape(@spec_target)} looks like a test file.*--spec spec/example_spec\.rb,#{Regexp.escape(@spec_target)}}
+          /#{Regexp.escape(@spec_target)} looks like a test file.*add --spec #{Regexp.escape(@spec_target)} /
         ).to_stderr
       end
     end
