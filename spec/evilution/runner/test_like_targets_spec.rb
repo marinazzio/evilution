@@ -32,6 +32,26 @@ RSpec.describe Evilution::Runner::TestLikeTargets do
       expect(check.call(files)).to eq([])
     end
 
+    # test_helper.rb is the Minitest counterpart of spec_helper.rb: a helper
+    # that sets up the suite, not a test, so suggesting --spec for it is wrong.
+    it "ignores test_helper.rb inside a test directory" do
+      expect(check.call(["test/test_helper.rb", "test/unit/test_helper.rb"])).to eq([])
+    end
+
+    # MCP clients pass absolute paths; a "test" directory above the project
+    # root says nothing about the file.
+    it "ignores a test directory above the project root in an absolute path" do
+      check = described_class.new(stream: stream, root: "/home/me/test/shop")
+
+      expect(check.call(["/home/me/test/shop/app/models/test_result.rb"])).to eq([])
+    end
+
+    it "flags a test_-prefixed target under the project's test directory given as an absolute path" do
+      check = described_class.new(stream: stream, root: "/home/me/test/shop")
+
+      expect(check.call(["/home/me/test/shop/test/test_bar.rb"])).to eq(["/home/me/test/shop/test/test_bar.rb"])
+    end
+
     # Only the file name counts: a helper under spec/support is often mutated
     # on purpose, and a lib file whose directory says "test" is still code.
     it "ignores a target whose directory, not its name, says spec or test" do
