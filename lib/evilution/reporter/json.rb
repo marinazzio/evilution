@@ -114,12 +114,14 @@ class Evilution::Reporter::JSON
   end
 
   # What the run had to say about itself rather than about the mutations: a
-  # target that was never tested, work that had to be redone serially,
-  # survivors a red baseline took out of the score.
+  # target that was never tested, work that had to be redone serially, a
+  # target that looks like a test file, survivors a red baseline took out of
+  # the score.
   def append_diagnostic_summary_fields(data, summary)
     data[:unresolved_target_files] = summary.unresolved_target_files if summary.unresolved_targets?
     data[:infra_retried] = summary.infra_retried if summary.infra_retried.positive?
     data[:uncovered_code] = summary.uncovered_code if summary.uncovered_code?
+    data[:test_like_target_files] = summary.test_like_target_files if summary.test_like_targets?
     data.merge!(@baseline.call(summary))
   end
 

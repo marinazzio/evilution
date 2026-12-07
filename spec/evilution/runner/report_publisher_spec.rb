@@ -205,6 +205,10 @@ RSpec.describe Evilution::Runner::ReportPublisher do
           false
         end
 
+        def test_like_targets?
+          false
+        end
+
         def subjects_needing_attention_by_file
           []
         end

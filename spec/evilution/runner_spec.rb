@@ -113,6 +113,44 @@ RSpec.describe Evilution::Runner do
       end
     end
 
+    # A spec file passed after `--spec a_spec.rb` with a space instead of a
+    # comma becomes a file to mutate; the run says so rather than quietly
+    # testing against fewer specs than meant.
+    context "when a target file looks like a test file" do
+      around do |example|
+        Dir.mktmpdir do |dir|
+          @spec_target = File.join(dir, "example_spec.rb")
+          File.write(@spec_target, "")
+          example.run
+        end
+      end
+
+      let(:config) do
+        Evilution::Config.new(
+          target_files: ["lib/example.rb", @spec_target], spec_files: ["spec/example_spec.rb"],
+          format: :json, timeout: 5, quiet: true, baseline: false, isolation: :fork, skip_config_file: true
+        )
+      end
+
+      before { allow(Evilution::AST::Parser.new).to receive(:call).with(@spec_target).and_return([]) }
+
+      it "names the file in the summary" do
+        expect(runner.call.test_like_target_files).to eq([@spec_target])
+      end
+
+      it "warns on stderr with the comma-separated --spec to use instead" do
+        expect { runner.call }.to output(
+          %r{#{Regexp.escape(@spec_target)} looks like a test file.*--spec spec/example_spec\.rb,#{Regexp.escape(@spec_target)}}
+        ).to_stderr
+      end
+    end
+
+    it "reports no test-looking target files when every target is code" do
+      result = runner.call
+
+      expect([result.test_like_target_files, result.total]).to eq([[], 1])
+    end
+
     context "when every target file resolves to a spec" do
       before do
         spec_resolver = instance_double(Evilution::SpecResolver)

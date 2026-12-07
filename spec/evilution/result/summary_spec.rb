@@ -473,6 +473,18 @@ RSpec.describe Evilution::Result::Summary do
     end
   end
 
+  describe "#test_like_target_files" do
+    it "defaults to an empty list" do
+      expect([summary.test_like_target_files, summary.test_like_targets?]).to eq([[], false])
+    end
+
+    it "reports the files it was given" do
+      s = described_class.new(results: results, test_like_target_files: ["spec/bar_spec.rb"])
+
+      expect([s.test_like_target_files, s.test_like_targets?]).to eq([["spec/bar_spec.rb"], true])
+    end
+  end
+
   describe "#success?" do
     it "returns true when score meets threshold" do
       all_killed = described_class.new(results: [make_result(:killed)])
