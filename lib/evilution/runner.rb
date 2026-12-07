@@ -63,7 +63,12 @@ class Evilution::Runner
 
   # The cache keys a subject apart from the rest of its file, which takes
   # every subject of the file, whether this run mutates it or not.
+  #
+  # Target files named like test files are warned about first, before the
+  # long part of the run, so a spec file passed by mistake can be fixed
+  # without waiting for the report.
   def discover_subjects
+    subject_pipeline.report_test_like_targets
     subjects = subject_pipeline.call
     cache.index(subject_pipeline.parsed_subjects) if cache
     subjects
@@ -140,6 +145,7 @@ class Evilution::Runner
       target_file_count: outcome.target_file_count,
       infra_retried: execution.infra_retried,
       uncovered_code: subject_pipeline.uncovered_code,
+      test_like_target_files: subject_pipeline.test_like_target_files,
       baseline_failures: baseline_result ? baseline_result.failures : [],
       timings: run_timings(phases, baseline_result, execution)
     )

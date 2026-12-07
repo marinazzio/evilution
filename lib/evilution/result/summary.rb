@@ -9,14 +9,15 @@ require_relative "mutation_timings"
 
 class Evilution::Result::Summary
   attr_reader :results, :duration, :skipped, :skipped_sites, :disabled_mutations, :unresolved_target_files,
-              :target_file_count, :infra_retried, :uncovered_code, :baseline_failures, :timings
+              :target_file_count, :infra_retried, :uncovered_code, :test_like_target_files, :baseline_failures,
+              :timings
 
   # skipped: every mutation left out during generation (ignore_patterns,
   # skip_sites, disable comments, Sorbet sigs); skipped_sites: the share of
   # each skip_sites preset, e.g. { logging: 3 }.
   def initialize(results:, duration: 0.0, truncated: false, skipped: 0, skipped_sites: {}, disabled_mutations: [],
                  unresolved_target_files: [], target_file_count: nil, infra_retried: 0, uncovered_code: [],
-                 baseline_failures: [], timings: Evilution::Result::RunTimings.new)
+                 test_like_target_files: [], baseline_failures: [], timings: Evilution::Result::RunTimings.new)
     @results = results
     @duration = duration
     @truncated = truncated
@@ -27,6 +28,7 @@ class Evilution::Result::Summary
     @target_file_count = target_file_count
     @infra_retried = infra_retried
     @uncovered_code = uncovered_code.freeze
+    @test_like_target_files = test_like_target_files.freeze
     @baseline_failures = baseline_failures.freeze
     @timings = timings
     freeze
@@ -97,6 +99,12 @@ class Evilution::Result::Summary
   # ever generated for them: `{ file:, lines: ["2-4", "9"] }` per file.
   def uncovered_code?
     !uncovered_code.empty?
+  end
+
+  # Target files named like test files: most often a spec file meant for
+  # --spec that was passed as a file to mutate.
+  def test_like_targets?
+    !test_like_target_files.empty?
   end
 
   def truncated?

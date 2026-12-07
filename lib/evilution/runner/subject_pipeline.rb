@@ -6,6 +6,7 @@ require_relative "../ast/uncovered_code"
 require_relative "../diagnostic"
 require_relative "../git/changed_files"
 require_relative "../mutator/line_range_filter"
+require_relative "test_like_targets"
 
 class Evilution::Runner::SubjectPipeline
   autoload :Target, File.expand_path("subject_pipeline/target", __dir__)
@@ -28,6 +29,19 @@ class Evilution::Runner::SubjectPipeline
 
   def target_files
     @target_files ||= resolve_target_files
+  end
+
+  # Warns about the target files named like test files and remembers them.
+  # Only the names count, so it runs before #call: a spec file passed by
+  # mistake is reported even when #call then finds no subject to mutate.
+  def report_test_like_targets
+    @test_like_target_files = Evilution::Runner::TestLikeTargets.new.call(target_files)
+  end
+
+  # Target files named like test files; empty until #report_test_like_targets
+  # has run.
+  def test_like_target_files
+    @test_like_target_files || []
   end
 
   # Every subject #call parsed, before the target and line ranges filtered

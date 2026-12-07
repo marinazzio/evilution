@@ -81,6 +81,10 @@ module CliGoldenSummary
       false
     end
 
+    def test_like_targets?
+      false
+    end
+
     def baseline_neutralizations
       []
     end

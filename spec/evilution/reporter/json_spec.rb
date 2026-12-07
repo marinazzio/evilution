@@ -345,6 +345,20 @@ RSpec.describe Evilution::Reporter::JSON do
       expect(parsed["summary"]).not_to have_key("uncovered_code")
     end
 
+    it "lists the targets that look like test files" do
+      test_like_summary = Evilution::Result::Summary.new(results: [], test_like_target_files: ["spec/bar_spec.rb"])
+      parsed = JSON.parse(reporter.call(test_like_summary))
+
+      expect(parsed["summary"]["test_like_target_files"]).to eq(["spec/bar_spec.rb"])
+    end
+
+    it "omits test_like_target_files when no target looks like a test file" do
+      parsed = JSON.parse(reporter.call(summary))
+
+      expect(parsed["summary"]).to have_key("total")
+      expect(parsed["summary"]).not_to have_key("test_like_target_files")
+    end
+
     it "includes rounded peak_memory_mb when any result has child_rss_kb" do
       result_with_rss = Evilution::Result::MutationResult.new(
         mutation: killed_mutation,

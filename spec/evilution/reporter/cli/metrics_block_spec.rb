@@ -26,7 +26,7 @@ RSpec.describe Evilution::Reporter::CLI::MetricsBlock do
       end
     end
 
-    it "contains 12 default formatters in the canonical order" do
+    it "contains 13 default formatters in the canonical order" do
       classes = described_class::DEFAULT_LINES.map(&:class)
       expect(classes).to eq([Evilution::Reporter::CLI::LineFormatters::Mutations,
                              Evilution::Reporter::CLI::LineFormatters::SkippedSites,
@@ -36,6 +36,7 @@ RSpec.describe Evilution::Reporter::CLI::MetricsBlock do
                              Evilution::Reporter::CLI::LineFormatters::UnresolvedRateWarning,
                              Evilution::Reporter::CLI::LineFormatters::UnresolvedTargets,
                              Evilution::Reporter::CLI::LineFormatters::UncoveredCode,
+                             Evilution::Reporter::CLI::LineFormatters::TestLikeTargets,
                              Evilution::Reporter::CLI::LineFormatters::InfraRetryNotice,
                              Evilution::Reporter::CLI::LineFormatters::Duration,
                              Evilution::Reporter::CLI::LineFormatters::Efficiency,

@@ -29,6 +29,21 @@ RSpec.describe Evilution::CLI::Parser::OptionsBuilder do
     expect(options[:spec_files]).to eq(%w[a_spec.rb b_spec.rb])
   end
 
+  # Repeating the flag is an easy way to name several spec files; keeping only
+  # the last one would run the mutations against fewer specs than asked for.
+  it "appends the values of a repeated --spec" do
+    options, = parse(["--spec", "a_spec.rb", "--spec", "b_spec.rb,c_spec.rb"])
+    expect(options[:spec_files]).to eq(%w[a_spec.rb b_spec.rb c_spec.rb])
+  end
+
+  it "keeps the specs of --spec-dir when --spec follows it" do
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "a_spec.rb"), "")
+      options, = parse(["--spec-dir", dir, "--spec", "b_spec.rb"])
+      expect(options[:spec_files]).to eq([File.join(dir, "a_spec.rb"), "b_spec.rb"])
+    end
+  end
+
   it "parses --min-score as a float" do
     options, = parse(["--min-score", "0.85"])
     expect(options[:min_score]).to eq(0.85)
