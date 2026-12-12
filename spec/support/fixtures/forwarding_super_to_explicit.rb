@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Fixture for Mutator::Operator::ForwardingSuperToExplicit specs.
+# Fixture for Mutator::Syntax::Super::ForwardingSuperToExplicit specs.
 class ForwardingSuperToExplicitTarget < Object
   def positional(value)
     super

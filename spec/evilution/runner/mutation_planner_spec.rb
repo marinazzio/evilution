@@ -360,8 +360,8 @@ RSpec.describe Evilution::Runner::MutationPlanner do
     # the filtering pipeline.
     it "deduplicates mutations with identical mutated_source within the same file" do
       registry = Evilution::Mutator::Registry.new
-      registry.register(Evilution::Mutator::Operator::LastExpressionRemoval)
-      registry.register(Evilution::Mutator::Operator::StatementDeletion)
+      registry.register(Evilution::Mutator::Syntax::Statement::LastExpressionRemoval)
+      registry.register(Evilution::Mutator::Syntax::Statement::StatementDeletion)
 
       subjects = subjects_for(fixture("last_expression_removal.rb"))
       plan = described_class.new(config, registry: registry).call(subjects)
@@ -384,8 +384,8 @@ RSpec.describe Evilution::Runner::MutationPlanner do
     it "preserves the first operator_name when deduping (stable order)" do
       registry = Evilution::Mutator::Registry.new
       # Register last_expression_removal FIRST so its mutation wins dedup.
-      registry.register(Evilution::Mutator::Operator::LastExpressionRemoval)
-      registry.register(Evilution::Mutator::Operator::StatementDeletion)
+      registry.register(Evilution::Mutator::Syntax::Statement::LastExpressionRemoval)
+      registry.register(Evilution::Mutator::Syntax::Statement::StatementDeletion)
 
       subjects = subjects_for(fixture("last_expression_removal.rb"))
       plan = described_class.new(config, registry: registry).call(subjects)
