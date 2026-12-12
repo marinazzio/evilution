@@ -17,6 +17,7 @@ The following surfaces are covered by the SemVer guarantees above:
 - **Public Ruby API** — there is none. The entire `Evilution::` namespace is internal and may change in any release. See [docs/public_api.md](public_api.md).
 - **CLI flags and commands** — the README "Command Reference" tables are the authoritative list.
 - **`.evilution.yml` configuration keys** — see the README "Configuration" section.
+- **Hook event names and payload keys** — lifecycle hooks registered through `hooks:` follow the [public API policy](public_api.md).
 - **Session JSON files** (`.evilution/results/*.json`) — see the README "JSON Output Schema" section.
 - **MCP tool input/output schemas** (`evilution-mutate`, `evilution-session`, `evilution-info`) — see the README "MCP Server" section.
 - **Process exit codes** — `0` pass, `1` fail, `2` error. Documented in the README "Exit Codes" section.
