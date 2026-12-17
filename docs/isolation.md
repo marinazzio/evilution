@@ -228,10 +228,11 @@ bundle exec evilution run app/models/user.rb --preload config/evilution_boot.rb
 preload: config/evilution_boot.rb
 ```
 
-The path is resolved relative to the working directory. Preload failures
-(the file does not exist, or it raises during `require`) are fatal —
-evilution aborts with an `Evilution::ConfigError` that includes the original
-exception.
+Evilution resolves the path from the working directory. For Rails with fork
+isolation, a missing explicit file triggers [automatic preload](#automatic-preload)
+and a warning unless `--quiet` is set. A missing file without a fallback raises
+`Evilution::ConfigError`. Load failures raise the same error with the original
+exception in the message.
 
 ### Disabling preload
 
