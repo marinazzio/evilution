@@ -93,7 +93,7 @@ RSpec.describe Evilution::Integration::Loading::MutationApplier do
     let(:constant_mutation) { value_to_nil.new.call(subjects.find { |s| s.kind == :constant_write }).first }
     let(:method_mutation) do
       step = subjects.find { |s| s.name == "Ev8v7dLimits.step" }
-      Evilution::Mutator::Operator::IntegerLiteral.new.call(step).first
+      Evilution::Mutator::Classes::Integer::IntegerLiteral.new.call(step).first
     end
 
     before do

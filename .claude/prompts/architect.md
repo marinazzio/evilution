@@ -66,7 +66,7 @@ Evilution
   ::AST::SourceSurgeon     # Text-level mutation at byte offsets
   ::Mutator::Base          # Abstract operator base (Prism::Visitor)
   ::Mutator::Registry      # Node type → operator mapping
-  ::Mutator::Operator::*   # 72 concrete mutation operators
+  ::Mutator::<Category>::<Group>::* # Operators under Classes, Modules, or Syntax
   ::Isolation::Fork        # Fork + pipe per mutation
   ::Integration::Base      # Template-method orchestrator; delegates mutation apply to Loading::MutationApplier
   ::Integration::RSpec     # RSpec programmatic test runner

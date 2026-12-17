@@ -167,7 +167,7 @@ The vocabulary and the math differ — read this before comparing dashboards.
 | Undetected mutation | `alive` | `survived` |
 | Headline metric | "mutation coverage" (%) | "mutation score" (0.0–1.0) |
 | Pre-existing test failure | `neutral` / `noop` | `neutral` |
-| Operator name in report | **not emitted** | emitted, e.g. `Arithmetic::Swap` |
+| Operator name in report | **not emitted** | `Classes::Numeric::ArithmeticReplacement` appears as `arithmetic_replacement` in JSON |
 | Per-mutation diff | unified diff with `@@` header + context | `- old` / `+ new` pair (and a full `unified_diff` for survivors) |
 | Report shape | nested: session → subject → coverage results | flat per-status buckets |
 

@@ -25,7 +25,7 @@ TARGETS = {
   "integration" => "lib/evilution/integration/loading.rb",
   "runner" => "lib/evilution/runner/mutation_executor/neutralizer.rb",
   "cli" => "lib/evilution/cli/result.rb",
-  "mutator" => "lib/evilution/mutator/operator.rb",
+  "mutator" => "lib/evilution/mutator/classes/integer/integer_literal.rb",
   "toplevel" => "lib/evilution/memory.rb"
 }.freeze
 
