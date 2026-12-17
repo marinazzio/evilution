@@ -15,5 +15,5 @@ group :development, :test do
   gem "rake", "~> 13.4"
   gem "rspec", "~> 3.0"
   gem "rubocop", "~> 1.92"
-  gem "test-unit", "~> 3.6"
+  gem "test-unit", "~> 3.8"
 end
