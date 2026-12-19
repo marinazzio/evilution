@@ -176,11 +176,18 @@ RSpec.describe Evilution::Mutation do
   end
 
   describe "#strip_sources!" do
-    it "nils out original_source and mutated_source" do
-      mutation.strip_sources!
+    it "nils out original_source, mutated_source, eval_source, and restore_source" do
+      m = build_mutation(
+        eval_source: "def adult?\n  @age > 18\nend",
+        restore_source: "def adult?\n  @age >= 18\nend"
+      )
 
-      expect(mutation.original_source).to be_nil
-      expect(mutation.mutated_source).to be_nil
+      m.strip_sources!
+
+      expect(m.original_source).to be_nil
+      expect(m.mutated_source).to be_nil
+      expect(m.eval_source).to be_nil
+      expect(m.restore_source).to be_nil
     end
 
     it "preserves the diff after stripping" do
