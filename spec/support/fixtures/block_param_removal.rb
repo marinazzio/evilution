@@ -74,4 +74,18 @@ class BlockParamRemovalExample
 
   def anon_block_empty_body(&)
   end
+
+  def parenless_only_block &block
+    block.call
+  end
+
+  def parenless_single_line &block; block.call; end
+
+  def parenless_with_other_params a, &block
+    block.call(a)
+  end
+
+  def with_multibyte_default(label = "日本語", &block)
+    block.call(label)
+  end
 end
