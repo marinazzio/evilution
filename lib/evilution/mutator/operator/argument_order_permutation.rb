@@ -23,9 +23,12 @@ class Evilution::Mutator::Operator::ArgumentOrderPermutation < Evilution::Mutato
   # what the string renders is FormatSpecifierSwap's job.
   FORMAT_METHODS = %i[format sprintf printf].freeze
 
-  # Core methods that treat their arguments as an unordered set of
-  # alternatives, so any order gives the same answer.
-  ORDER_FREE_METHODS = %i[start_with? end_with?].freeze
+  # Order-sensitive selectors like `values_at` and `pluck` return ordered
+  # results and stay mutated.
+  ORDER_FREE_METHODS = %i[
+    start_with? end_with?
+    permit slice except includes preload eager_load without
+  ].freeze
 
   # Arguments whose position does not map to a single value.
   POSITIONLESS_TYPES = [Prism::SplatNode, Prism::ForwardingArgumentsNode].freeze

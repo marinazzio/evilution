@@ -121,13 +121,27 @@ RSpec.describe Evilution::Mutator::Operator::ArgumentOrderPermutation do
       expect(mutated_lines(muts)).to eq(["a.raise(c, b)"])
     end
 
-    # These core methods treat their arguments as an unordered set of
-    # alternatives, so any order gives the same answer.
-    it "leaves calls whose arguments are alternatives alone" do
+    it "leaves calls whose arguments are order-insensitive alone" do
       expect(mutations_for("    a.start_with?(b, c)\n")).to be_empty
       expect(mutations_for("    a.end_with?(b, c)\n")).to be_empty
+      expect(mutations_for("    a.permit(:b, :c)\n")).to be_empty
+      expect(mutations_for("    a.slice(:b, :c)\n")).to be_empty
+      expect(mutations_for("    a.except(:b, :c)\n")).to be_empty
+      expect(mutations_for("    a.includes(:b, :c)\n")).to be_empty
+      expect(mutations_for("    a.preload(:b, :c)\n")).to be_empty
+      expect(mutations_for("    a.eager_load(:b, :c)\n")).to be_empty
+      expect(mutations_for("    a.without(:b, :c)\n")).to be_empty
       expect(mutations_for("    Set[a, b]\n")).to be_empty
       expect(mutations_for("    ::Set[a, b]\n")).to be_empty
+    end
+
+    it "still swaps order-sensitive selector methods" do
+      expect(mutated_lines(mutations_for("    a.values_at(:b, :c)\n"))).to eq(["a.values_at(:c, :b)"])
+      expect(mutated_lines(mutations_for("    a.pluck(:b, :c)\n"))).to eq(["a.pluck(:c, :b)"])
+    end
+
+    it "still swaps nested calls inside an order-insensitive call" do
+      expect(mutated_lines(mutations_for("    a.slice(wrap(b, c), :d)\n"))).to eq(["a.slice(wrap(c, b), :d)"])
     end
 
     it "still swaps the index arguments of a receiver other than Set" do
