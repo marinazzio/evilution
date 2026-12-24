@@ -77,9 +77,9 @@ bundle exec evilution run lib/**/*.rb --target 'MyApp::Calculator*'
 | Parallel workers | `-j N` / `--jobs N` | `-j N` / `--jobs N` |
 | Fail fast | `--fail-fast` | `--fail-fast [N]` (off by default; N defaults to 1 when the flag is given without a value) |
 | Coverage gate | `--score` (default `1.0` / 100%) | `--min-score` (default `0.0`) |
-| Preview mutations | `mutant util mutation` / `mutant environment subject list` | `evilution util mutation -e 'a + b'` / `evilution subjects lib/foo.rb` |
+| Preview mutations | `mutant util mutation` / `mutant environment subject list` | `evilution util mutation -e 'def add(a, b) = a + b'` / `evilution subjects lib/foo.rb` |
 | Set load path / requires | `--include lib --require my_app` | handled by `--preload` (auto-detects `spec/spec_helper.rb` etc.) + Bundler |
-| JSON report | session JSON (always written) | `--format json` (`--save-session` to persist) |
+| JSON report | session JSON (always written) | `--format json --output FILE` ([example](#6-verify-the-migration-with-compare)) |
 | Inline opt-out | `# mutant:disable` | `# evilution:disable` |
 | Aggressive operators | _(always on)_ | `--profile strict` (or `--strict`) |
 | Changed code only | `--since <git-ref>` | `--since <git-ref>` (lines changed since the ref's merge base with `HEAD`, uncommitted changes included) |
@@ -152,10 +152,8 @@ Key-by-key:
 Run `evilution init` for a fully commented template, and point your editor at
 `schema/evilution.config.schema.json` for autocomplete/validation.
 
-> **Note:** the `integration` enum in that JSON schema currently lists only `rspec`
-> and `minitest`. `test-unit` (normalized internally to `test_unit`) is fully
-> supported by the runtime, but a schema-aware editor may flag it as invalid until
-> the schema catches up — it will still run.
+The schema accepts `rspec`, `minitest`, and `test_unit`. For Test::Unit, use
+`integration: test_unit` in YAML or `--integration test-unit` on the CLI.
 
 ## 5. Output differences
 
@@ -178,32 +176,41 @@ culture is to gate at 100%. Evilution's score is:
 score = killed / (total - errors - neutral - equivalent - unresolved - unparseable)
 ```
 
-i.e. only `killed / (killed + survived + timed_out)`. It defaults to a `min_score` of
-`0.0` (no gate) — set your own threshold in CI with `--min-score`.
+The denominator is `killed + survived + timed_out + uncovered`. A zero
+denominator gives a score of `0.0`. Set the threshold with `--min-score`
+(default `0.0`).
 
 **Extra statuses** Evilution reports that mutant has no equivalent for:
 
 - `unresolved` — no spec file mapped to the mutated source (coverage gap, excluded from score)
+- `uncovered` — coverage targeting found that no example executed the mutated lines (counts toward the score denominator)
 - `unparseable` — the mutated source did not parse, so it never ran (excluded)
 - `equivalent` — proven behaviorally identical to the original (excluded)
 - `timeout` / `error` — surfaced explicitly per mutation
 
-**Exit codes:** `0` pass · `1` score below `--min-score` (survivors to address) · `2` error.
+**Exit codes.** A run exits with `0` if the score meets `--min-score` and
+`1` if it falls below. A `--since` run with zero mutations passes at any
+threshold when all target files are resolved. An untested file in
+`summary.unresolved_target_files` causes exit `1` regardless of score.
+Tool errors exit with `2`.
 
 ## 6. Verify the migration with `compare`
 
-`evilution compare` ingests **both** a mutant session JSON and an Evilution JSON
-report, normalizes them to a common shape, and buckets the mutations so you can see
-whether the same code is being killed:
+Pass `compare` a mutant session and the full JSON report from
+`--format json --output`. `--save-session` stores session history. Use your
+mutant session ID for `<session-id>` and the same new `<timestamp>` in both
+commands.
 
 ```sh
 # produce an evilution report
-bundle exec evilution run --target 'source:lib/**/*.rb' --format json --save-session
+mkdir -p .evilution/results
+bundle exec evilution run --target 'source:lib/**/*.rb' --format json \
+  --output '.evilution/results/<timestamp>.json'
 
 # line it up against your last mutant session JSON
 bundle exec evilution compare \
-  --against .mutant/results/<session-id>.json \
-  --current .evilution/results/<timestamp>.json \
+  --against '.mutant/results/<session-id>.json' \
+  --current '.evilution/results/<timestamp>.json' \
   --format text
 ```
 
@@ -220,7 +227,7 @@ operator.
   survivors will differ. Use `compare` to quantify.
 - **Diff-based selection is line-based** (`--since <ref>`): see the `--since`
   differences above.
-- **File-driven, not subject-driven.** Always pass paths; narrow with `--target`.
+- **File selection.** Pass paths or select files with a `source:` glob or `--since`.
 - **100%-coverage culture.** Evilution does not assume a 100% gate; choose `min_score`
   deliberately, and note that `:unresolved` mutations are excluded from the score
   rather than counted as failures.
