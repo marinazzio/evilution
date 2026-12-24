@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Fixture for Mutator::Operator::BlockParameterDrop specs.
+# Fixture for Mutator::Syntax::Block::BlockParameterDrop specs.
 class BlockParameterDropTarget
   def single_param(users)
     users.each { |u| touch(u) }

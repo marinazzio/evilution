@@ -76,11 +76,11 @@ Lint/UnusedMethodArgument:
 
 Lint/FloatComparison:
   Exclude:
-    - "lib/evilution/mutator/operator/float_literal.rb"
+    - "lib/evilution/mutator/classes/float/float_literal.rb"
 
 Lint/DuplicateBranch:
   Exclude:
-    - "lib/evilution/mutator/operator/float_literal.rb"
+    - "lib/evilution/mutator/classes/float/float_literal.rb"
 
 Lint/UselessMethodDefinition:
   Exclude:

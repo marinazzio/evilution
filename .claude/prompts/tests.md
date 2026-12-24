@@ -45,7 +45,7 @@ end
 ### Mutation Operator Spec Example
 
 ```ruby
-RSpec.describe Evilution::Mutator::Operator::ComparisonReplacement do
+RSpec.describe Evilution::Mutator::Modules::Comparable::ComparisonReplacement do
   let(:source) { "def adult?(age)\n  age >= 18\nend" }
   let(:subject_under_test) { build_subject(source: source, file: "example.rb") }
 
