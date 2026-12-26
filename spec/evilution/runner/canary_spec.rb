@@ -377,8 +377,8 @@ RSpec.describe Evilution::Runner::Canary do
     end
 
     # End-to-end against the real in_process isolator. Uses the minitest
-    # integration deliberately: Integration::RSpec clears RSpec.world during a
-    # run, which would eat examples from evilution's own suite. Minitest has no
+    # integration deliberately: Integration::RSpec resets the RSpec world and
+    # configuration that evilution's own suite is running on. Minitest has no
     # such host-state hazard, so it is the safe framework for an in-suite e2e.
     it "scores the real synthetic mutation :survived end-to-end (minitest)" do
       cfg = Evilution::Config.new(integration: :minitest, skip_config_file: true)
