@@ -5,13 +5,12 @@ require "rbconfig"
 require "evilution/ast/syntax_check"
 
 RSpec.describe Evilution::AST::SyntaxCheck do
-  # Prism accepts a `nil[...]` pattern; parse.y rejects it. Prism 1.x also
-  # took a bare constant operator write inside a method, but 2.0 rejects
-  # that too, so it no longer tells the two parsers apart.
-  let(:prism_only_source) { "def f(v)\n  return unless v in nil[size: [first]]\n  first\nend\n" }
   let(:valid_source) { "def f(v); @limit ||= v; end\n" }
   let(:invalid_source) { "def f(\n" }
 
+  # Prism releases keep closing the gaps between it and parse.y, so no source
+  # is sure to be one only Prism parses. Where an example needs one, parse.y's
+  # refusal is stubbed instead.
   describe ".valid?" do
     context "when the interpreter compiles with Prism" do
       it "accepts source Prism parses" do
@@ -22,8 +21,14 @@ RSpec.describe Evilution::AST::SyntaxCheck do
         expect(described_class.valid?(invalid_source, prism_interpreter: true)).to be(false)
       end
 
-      it "accepts source only Prism parses, the interpreter being Prism" do
-        expect(described_class.valid?(prism_only_source, prism_interpreter: true)).to be(true)
+      context "when only Prism parses the source" do
+        before do
+          allow(RubyVM::AbstractSyntaxTree).to receive(:parse).and_raise(SyntaxError, "rejected by parse.y")
+        end
+
+        it "accepts it, the interpreter being Prism" do
+          expect(described_class.valid?(valid_source, prism_interpreter: true)).to be(true)
+        end
       end
 
       it "builds no syntax tree to answer" do
@@ -55,13 +60,24 @@ RSpec.describe Evilution::AST::SyntaxCheck do
         expect(RubyVM::AbstractSyntaxTree).not_to have_received(:parse)
       end
 
-      it "rejects source Prism parses and parse.y does not" do
-        expect(described_class.valid?(prism_only_source, prism_interpreter: false)).to be(false)
-      end
+      context "when only Prism parses the source" do
+        before do
+          allow(RubyVM::AbstractSyntaxTree).to receive(:parse).and_raise(SyntaxError, "rejected by parse.y")
+        end
 
-      it "rejects a pattern only Prism parses" do
-        expect(Prism.parse(prism_only_source)).to be_success
-        expect(described_class.valid?(prism_only_source, prism_interpreter: false)).to be(false)
+        it "rejects it" do
+          expect(described_class.valid?(valid_source, prism_interpreter: false)).to be(false)
+        end
+
+        it "restores $VERBOSE" do
+          previous = $VERBOSE
+          $VERBOSE = true
+          described_class.valid?(valid_source, prism_interpreter: false)
+
+          expect($VERBOSE).to be(true)
+        ensure
+          $VERBOSE = previous
+        end
       end
 
       it "keeps the warnings parse.y has about the source to itself" do
@@ -87,20 +103,10 @@ RSpec.describe Evilution::AST::SyntaxCheck do
         $VERBOSE = previous
       end
 
-      it "restores $VERBOSE when parse.y rejects the source" do
-        previous = $VERBOSE
-        $VERBOSE = true
-        described_class.valid?(prism_only_source, prism_interpreter: false)
-
-        expect($VERBOSE).to be(true)
-      ensure
-        $VERBOSE = previous
-      end
-
       it "trusts Prism on a Ruby that has no parse.y to ask" do
         hide_const("RubyVM::AbstractSyntaxTree")
 
-        expect(described_class.valid?(prism_only_source, prism_interpreter: false)).to be(true)
+        expect(described_class.valid?(valid_source, prism_interpreter: false)).to be(true)
       end
 
       it "does not reach for parse.y where there is none" do
@@ -119,9 +125,15 @@ RSpec.describe Evilution::AST::SyntaxCheck do
       end
     end
 
-    it "takes the interpreter's parser from RUBY_DESCRIPTION by default" do
-      expect(described_class::PRISM_INTERPRETER).to eq(RUBY_DESCRIPTION.include?("+PRISM"))
-      expect(described_class.valid?(prism_only_source)).to eq(described_class::PRISM_INTERPRETER)
+    context "when not told which parser the interpreter compiles with" do
+      before do
+        allow(RubyVM::AbstractSyntaxTree).to receive(:parse).and_raise(SyntaxError, "rejected by parse.y")
+      end
+
+      it "takes it from RUBY_DESCRIPTION" do
+        expect(described_class::PRISM_INTERPRETER).to eq(RUBY_DESCRIPTION.include?("+PRISM"))
+        expect(described_class.valid?(valid_source)).to eq(described_class::PRISM_INTERPRETER)
+      end
     end
   end
 
@@ -131,32 +143,40 @@ RSpec.describe Evilution::AST::SyntaxCheck do
     let(:root) { File.expand_path("../../..", __dir__) }
     let(:parser_flag) { Gem::Version.new(RUBY_VERSION) >= Gem::Version.new("3.4") ? ["--parser=parse.y"] : [] }
 
-    def run_ruby(script)
+    let(:script_output) do
       out, err, status = Open3.capture3(RbConfig.ruby, *parser_flag, "-I", File.join(root, "lib"), "-e", script)
       raise "ruby failed: #{err}" unless status.success?
 
       out.strip
     end
 
-    it "marks a mutation only Prism parses as unparseable" do
-      script = <<~RUBY
-        require "evilution/ast/source_surgeon"
-        source = "def f(v); A::LIMIT ||= v; end\\n"
-        result = Evilution::AST::SourceSurgeon.apply(source, offset: 10, length: 3, replacement: "")
-        puts [Evilution::AST::SyntaxCheck::PRISM_INTERPRETER, result.source.strip, result.status].inspect
-      RUBY
+    context "when a mutation leaves source only Prism parses" do
+      let(:script) do
+        <<~RUBY
+          require "evilution/ast/source_surgeon"
+          source = "def f(v); A::LIMIT ||= v; end\\n"
+          result = Evilution::AST::SourceSurgeon.apply(source, offset: 10, length: 3, replacement: "")
+          puts [Evilution::AST::SyntaxCheck::PRISM_INTERPRETER, result.source.strip, result.status].inspect
+        RUBY
+      end
 
-      expect(run_ruby(script)).to eq('[false, "def f(v); LIMIT ||= v; end", :unparseable]')
+      it "marks it as unparseable" do
+        expect(script_output).to eq('[false, "def f(v); LIMIT ||= v; end", :unparseable]')
+      end
     end
 
-    it "refuses to apply source only Prism parses" do
-      script = <<~RUBY
-        require "evilution/integration/loading/syntax_validator"
-        result = Evilution::Integration::Loading::SyntaxValidator.new.call("def f(v); LIMIT ||= v; end\\n")
-        puts result.fetch(:error_class)
-      RUBY
+    context "when asked to apply source only Prism parses" do
+      let(:script) do
+        <<~RUBY
+          require "evilution/integration/loading/syntax_validator"
+          result = Evilution::Integration::Loading::SyntaxValidator.new.call("def f(v); LIMIT ||= v; end\\n")
+          puts result.fetch(:error_class)
+        RUBY
+      end
 
-      expect(run_ruby(script)).to eq("SyntaxError")
+      it "refuses" do
+        expect(script_output).to eq("SyntaxError")
+      end
     end
   end
 end
