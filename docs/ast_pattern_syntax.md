@@ -143,7 +143,7 @@ call{receiver=**, name=log}
 
 ### Negation
 
-Prefix `!` negates a pattern or value:
+Prefix an attribute value, including a nested pattern, with `!` to negate it.
 
 ```
 call{receiver=call{name=logger}, name=!error}  # logger calls except logger.error

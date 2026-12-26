@@ -120,18 +120,20 @@ makes new entries cheap to add.
 
 ## Behind the scenes
 
-Each integration has an orchestrator class at
-`lib/evilution/integration/<name>.rb`. RSpec and Test::Unit additionally
-decompose their collaborators into a sibling directory of the same name
-(`lib/evilution/integration/rspec/...`,
-`lib/evilution/integration/test_unit/...`); Minitest remains a single file.
-The test-unit collaborators are:
+Each integration has an orchestrator at `lib/evilution/integration/<name>.rb`
+and a sibling directory for its collaborators. Minitest uses
+`minitest/test_ids.rb` to identify failures and `minitest/stop_hook.rb`
+to stop a mutation run at its first decisive failure.
+
+The Test::Unit collaborators live in `test_unit/`.
 
 - `framework_loader.rb` — `require "test-unit"` + disables the at_exit
   auto-run handler so it doesn't fire on evilution exit.
 - `subject_class_registry.rb` — class-tree tracking of newly-loaded
   `Test::Unit::TestCase` subclasses (test-unit has no public
   registry-clear analog to `Minitest::Runnable.runnables`).
+- `test_ids.rb` — identifies failed tests by their Test::Unit names in both
+  baseline and mutation runs.
 - `dispatcher.rb` — assembles a `Test::Unit::TestSuite` from the new
   classes and runs it via `Test::Unit::UI::Console::TestRunner` with
   output captured to a `StringIO`.

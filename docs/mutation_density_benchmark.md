@@ -35,8 +35,7 @@ Select **10 files** from a real-world Rails project covering diverse patterns:
 | 10   | Configuration / DSL  | `config/initializers/*.rb`       |
 
 Files should be **50-300 LOC** (enough mutations to be meaningful, small enough
-to run quickly). The exact file list is stored in the benchmark config file
-(`scripts/benchmark_density.yml`).
+to run quickly).
 
 ### Tool configuration
 
@@ -50,13 +49,22 @@ operator coverage from test quality.
 
 ### Running the benchmark
 
+Fill in `scripts/benchmark_density.yml` with the absolute `project_root` and
+`reference_cmd` as an array of the executable and its arguments. Each entry
+in `files` needs a project-relative `path` and a `reference_target`. The
+script appends the target to the command and expects `mutations: N` on stdout.
+
 ```bash
-# Count-only mode (fast, no test execution):
+# Print the per-file counts and total
 scripts/benchmark_density scripts/benchmark_density.yml
 
-# Full output with per-file breakdown:
+# Also show progress as each file is measured
 scripts/benchmark_density scripts/benchmark_density.yml --verbose
 ```
+
+The script expects a plural `evilution subjects` summary such as
+`2 subjects, 10 mutations`. It reports `INVALID` for a file with fewer than
+two subjects or exactly one mutation.
 
 ### Output
 
