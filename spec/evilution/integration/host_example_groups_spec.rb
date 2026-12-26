@@ -12,10 +12,14 @@ require "tmpdir"
 RSpec.describe "Host example groups across in-process integration runs" do
   let(:spec_dir) { File.expand_path("../..", __dir__) }
   let(:dir) { Dir.mktmpdir("evilution_host_groups") }
+  # Random ordering iterates over a new array, which clearing the world's own
+  # does not touch, so only a run in defined order can be cut short. SPEC_OPTS
+  # would override the order given here.
   let(:command) do
     [
+      { "SPEC_OPTS" => nil },
       RbConfig.ruby, "-S", "rspec", "-I", spec_dir, "--require", "spec_helper", "--no-color",
-      "--format", "progress", "a_first_spec.rb", "b_second_spec.rb"
+      "--order", "defined", "--format", "progress", "a_first_spec.rb", "b_second_spec.rb"
     ]
   end
   let(:run) { Open3.capture2e(*command, chdir: dir) }

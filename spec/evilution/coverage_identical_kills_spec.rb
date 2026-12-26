@@ -12,14 +12,11 @@ require "evilution/spec_ast_cache"
 require "evilution/coverage/map_builder"
 require "evilution/coverage_example_filter"
 
-# EV-lqqk accuracy gate (in-suite): coverage-based targeting must never lose a
+# accuracy gate (in-suite): coverage-based targeting must never lose a
 # kill the full-file run would catch. Build a real per-example coverage map for a
 # fixture, then run every real mutation twice -- once with the CoverageExampleFilter
 # selecting only the covering examples, once full-file (no filter) -- and assert
 # the set of KILLED mutations is identical.
-#
-# Lives at the top level (not under spec/evilution/integration/) so it loads
-# before the integration suite's global RSpec.world reset.
 RSpec.describe "Coverage targeting: identical kills vs full-file" do
   let(:project) { Dir.mktmpdir("evilution_idk") }
   let(:lib_dir) { File.join(project, "lib") }

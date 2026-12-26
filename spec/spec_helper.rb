@@ -38,6 +38,8 @@ RSpec.configure do |config|
   # and the run would stop there with 0 failures and exit status 0, the spec
   # files after it never run. So each example works on a copy of the list, and
   # the host's own array goes back in place afterwards.
+  # Context hooks run outside this: a spec that runs the integration from
+  # before(:context) or after(:context) has to do it in a separate process.
   config.around do |example|
     host_groups = RSpec.world.example_groups
     RSpec.world.instance_variable_set(:@example_groups, host_groups.dup)
