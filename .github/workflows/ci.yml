@@ -2,9 +2,12 @@ name: Lint and Test
 
 on:
   push: {}
+  pull_request: {}
 
 jobs:
   build:
+    # Branches of this repository are already covered by push; only forks need this event.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     name: Test on Ruby ${{ matrix.ruby }}
     strategy:
@@ -31,6 +34,8 @@ jobs:
         timeout-minutes: 10
 
   min_prism:
+    # Branches of this repository are already covered by push; only forks need this event.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     name: Resolve and test against minimum prism (1.5.x)
     env:
