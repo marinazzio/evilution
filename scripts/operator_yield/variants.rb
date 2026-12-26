@@ -6,7 +6,7 @@
 # suffix stripped, widened to whole tokens.
 module Variants
   # Replacements IntegerLiteral emits for crossing an integer width; kept in
-  # step with Evilution::Mutator::Operator::IntegerLiteral::WIDTH_SENTINELS.
+  # step with Evilution::Mutator::Classes::Integer::IntegerLiteral::WIDTH_SENTINELS.
   WIDTH_SENTINELS = [167, 467, 55_487, 108_503, 2_667_278_543, 7_980_081_959, 15_508_464_536_481_899_903].freeze
 
   module_function

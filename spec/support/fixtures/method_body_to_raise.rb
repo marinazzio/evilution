@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Fixture for Mutator::Operator::MethodBodyToRaise specs.
+# Fixture for Mutator::Syntax::Def::MethodBodyToRaise specs.
 class MethodBodyToRaiseTarget
   def single_statement(value)
     value * 2

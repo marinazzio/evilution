@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Fixture for Mutator::Operator::OptionalDefaultInjection specs.
+# Fixture for Mutator::Syntax::Def::OptionalDefaultInjection specs.
 class OptionalDefaultInjectionTarget
   def single_optional(value = 1)
     touch(value)

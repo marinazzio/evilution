@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Fixture for Mutator::Operator::TypedDefaultReturn specs.
+# Fixture for Mutator::Syntax::Def::TypedDefaultReturn specs.
 class TypedDefaultReturnTarget
   def mapped(users)
     users.map(&:name)

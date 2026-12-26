@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Fixture for Mutator::Operator::BlockDestructuringExpansion specs.
+# Fixture for Mutator::Syntax::Block::BlockDestructuringExpansion specs.
 class BlockDestructuringExpansionTarget
   def group_then_sibling(pairs)
     pairs.each_with_index { |(key, value), index| touch(key, value, index) }

@@ -3,9 +3,9 @@
 RSpec.describe Evilution::Mutator::Base do
   describe ".operator_name" do
     it "converts class name to snake_case" do
-      stub_const("Evilution::Mutator::Operator::ComparisonReplacement", Class.new(described_class))
+      stub_const("Evilution::Mutator::Modules::Comparable::ComparisonReplacement", Class.new(described_class))
 
-      expect(Evilution::Mutator::Operator::ComparisonReplacement.operator_name).to eq("comparison_replacement")
+      expect(Evilution::Mutator::Modules::Comparable::ComparisonReplacement.operator_name).to eq("comparison_replacement")
     end
   end
 
@@ -1072,9 +1072,9 @@ RSpec.describe Evilution::Mutator::Base do
 
   describe ".operator_name with consecutive capitals" do
     it "splits an acronym prefix from the following word" do
-      stub_const("Evilution::Mutator::Operator::ASTReplacement", Class.new(described_class))
+      stub_const("Evilution::Mutator::Modules::Comparable::ASTReplacement", Class.new(described_class))
 
-      expect(Evilution::Mutator::Operator::ASTReplacement.operator_name).to eq("ast_replacement")
+      expect(Evilution::Mutator::Modules::Comparable::ASTReplacement.operator_name).to eq("ast_replacement")
     end
   end
 

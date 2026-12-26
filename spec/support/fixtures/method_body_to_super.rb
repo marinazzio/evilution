@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Fixture for Mutator::Operator::MethodBodyToSuper specs.
+# Fixture for Mutator::Syntax::Def::MethodBodyToSuper specs.
 module MethodBodyToSuperHelper
   def helper_method(value)
     value

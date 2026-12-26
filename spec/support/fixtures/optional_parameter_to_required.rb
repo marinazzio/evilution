@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Fixture for Mutator::Operator::OptionalParameterToRequired specs.
+# Fixture for Mutator::Syntax::Def::OptionalParameterToRequired specs.
 class OptionalParameterToRequiredTarget
   def single_optional(value = 1)
     value

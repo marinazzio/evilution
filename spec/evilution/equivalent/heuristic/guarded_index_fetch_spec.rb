@@ -13,7 +13,7 @@ RSpec.describe Evilution::Equivalent::Heuristic::GuardedIndexFetch do
   end
 
   def mutations_for(method_name)
-    Evilution::Mutator::Operator::IndexToFetch.new.call(subject_for(method_name))
+    Evilution::Mutator::Syntax::Index::IndexToFetch.new.call(subject_for(method_name))
   end
 
   # One verdict per `recv[key]` read of the method, in source order; a chained
