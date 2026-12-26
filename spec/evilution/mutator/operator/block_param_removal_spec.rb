@@ -122,6 +122,43 @@ RSpec.describe Evilution::Mutator::Operator::BlockParamRemoval do
       end
     end
 
+    describe "parenthesis-less parameter lists" do
+      it "removes a sole block param without parentheses" do
+        muts = mutations_for("parenless_only_block")
+
+        expect(muts.length).to eq(1)
+        expect(muts.first.mutated_source).to include("def parenless_only_block\n")
+        expect(muts.first.parse_status).to eq(:ok)
+      end
+
+      it "removes a sole block param on a single-line def without parentheses" do
+        muts = mutations_for("parenless_single_line")
+
+        expect(muts.length).to eq(1)
+        expect(muts.first.mutated_source).to include("def parenless_single_line; block.call; end\n")
+        expect(muts.first.parse_status).to eq(:ok)
+      end
+
+      it "removes a trailing block param while keeping earlier params without parentheses" do
+        muts = mutations_for("parenless_with_other_params")
+
+        expect(muts.length).to eq(1)
+        expect(muts.first.mutated_source).to include("def parenless_with_other_params a\n")
+        expect(muts.first.parse_status).to eq(:ok)
+      end
+    end
+
+    describe "multibyte parameters before block param" do
+      it "uses byte offsets so UTF-8 defaults are preserved intact" do
+        muts = mutations_for("with_multibyte_default")
+
+        expect(muts.length).to eq(1)
+        expect(muts.first.mutated_source).to be_valid_encoding
+        expect(muts.first.mutated_source).to include("def with_multibyte_default(label = \"日本語\")\n")
+        expect(muts.first.parse_status).to eq(:ok)
+      end
+    end
+
     describe "anonymous block-forward safety" do
       it "skips def with anonymous `&` param when body forwards `&`" do
         # def f(input, &) = helper(map(input), &)
