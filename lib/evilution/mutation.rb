@@ -101,6 +101,8 @@ class Evilution::Mutation
   def strip_sources!
     diff # ensure diff is cached before clearing sources
     @sources = STRIPPED_SOURCES
+    @eval_source = nil
+    @restore_source = nil
   end
 
   def to_s
