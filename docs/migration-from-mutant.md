@@ -184,7 +184,7 @@ i.e. only `killed / (killed + survived + timed_out)`. It defaults to a `min_scor
 **Extra statuses** Evilution reports that mutant has no equivalent for:
 
 - `unresolved` — no spec file mapped to the mutated source (coverage gap, excluded from score)
-- `unparseable` — the mutated source did not parse, so it never ran (excluded)
+- `unparseable` — the mutated source did not parse, or its regexp does not compile, so it never ran (excluded)
 - `equivalent` — proven behaviorally identical to the original (excluded)
 - `timeout` / `error` — surfaced explicitly per mutation
 

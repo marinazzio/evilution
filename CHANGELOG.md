@@ -2,6 +2,28 @@
 
 Versioning policy: see [docs/versioning.md](docs/versioning.md).
 
+## [1.7.0] - 2026-12-27
+
+### Added
+
+- **Warning when a file to mutate is named like a test file** — `--spec a_spec.rb b_spec.rb`, with a space instead of a comma, makes `b_spec.rb` a file to mutate: the run used to go ahead against the first spec only, and the survivors the second one would have killed looked genuine. A target named `*_spec.rb` or `*_test.rb`, or `test_*.rb` under a `test/` directory (`test_helper.rb` excepted), is still mutated, but the run now warns on stderr before it starts, repeats the warning in the text report, and lists the files in `summary.test_like_target_files` of the JSON report and the MCP `evilution-mutate` response. The field is present only when there is such a file (PR #1999, GH #1868)
+
+### Changed
+
+- **Repeated `--spec` adds to the list** — `--spec a_spec.rb --spec b_spec.rb` now runs both files; only the last value used to count. A `--spec` after `--spec-dir` also adds to the directory's files instead of replacing them. A script that repeats `--spec` to override an earlier value now runs both (PR #1999, GH #1868)
+- **Dependency bumps** — `prism` 2.1.0 -> 2.3.0 (PR #2005), `mcp` 1.12.0 -> 1.15.0 (PRs #2001, #2004, #2010 and the release update), `regexp_parser` 2.13.4 -> 2.14.0 and `json` 3.2.0 -> 3.3.2 (release update), `test-unit` 3.7.9 -> 3.8.0 (PR #2006), `rdoc` 8.1.0 -> 8.2.0 (PR #2017), `ruby/setup-ruby` 1.343.0 -> 1.349.0 (PRs #1997, #2000, #2003), `rubygems/release-gem` 1.4.2 -> 1.5.0 (PR #1996). The gemspec's version ranges are unchanged
+- **CI runs on pull requests from forks** — the lint and test, memory check and bundle audit workflows ran on `push` only, so a pull request from a fork had no checks (CI only) (PR #2016, GH #2014)
+
+### Fixed
+
+- **`block_param_removal` no longer takes a comma inside a comment for the parameter separator** — for `def foo(a, # first, second` with `&block)` on the next line, the mutant did not parse, so it was reported `unparseable` and tested nothing. The block parameter is now removed cleanly, so such methods can gain a mutant that runs (PR #2021, GH #2015)
+- **A mutant whose regexp Ruby refuses to compile is `unparseable` on every Ruby** — on Ruby 3.4 and later, the parse check let through patterns such as `/\p{Foo}/` or `/(?<=a+)b/`, which raise `SyntaxError` only when the mutant is loaded. An edit inside a regexp literal, or inside code interpolated into one, is now checked by compiling that literal. No built-in operator is known to have produced such a mutant (PR #2024, GH #2018)
+- **Specs that run the RSpec integration in process no longer end the suite early** — the integration clears RSpec's list of example groups, which was the list the host run was working through, so the spec files after it could be skipped with 0 failures and exit status 0 (test-only) (PR #2019, GH #2012)
+
+### Documentation
+
+- **Prism requirement in the `Gemfile.local` recipe** — the README still said the gemspec declares `prism >= 1.5, < 2` there; it is `< 3`
+
 ## [1.6.1] - 2026-11-28
 
 ### Fixed

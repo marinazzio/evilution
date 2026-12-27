@@ -13,6 +13,16 @@ class BlockParamRemovalExample
     block.call(name)
   end
 
+  def comma_in_comment(first, # one, two
+                       &block)
+    block.call(first)
+  end
+
+  def every_parameter_kind(first, (second, third), fourth = 4, *rest, fifth, key:, opt: 6, **others, # one, two
+                           &block)
+    block.call(first, second, third, fourth, rest, fifth, key, opt, others)
+  end
+
   def no_block_param(a, b)
     a + b
   end

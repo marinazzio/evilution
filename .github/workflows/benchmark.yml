@@ -2,10 +2,13 @@ name: Benchmark
 
 on:
   push: {}
+  pull_request: {}
   workflow_dispatch: {}
 
 jobs:
   memory_check:
+    # Branches of this repository are already covered by push; only forks need this event.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
     name: Memory leak check
 

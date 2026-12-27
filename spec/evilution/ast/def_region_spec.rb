@@ -224,11 +224,19 @@ RSpec.describe Evilution::AST::DefRegion do
       expect(parse(code, "é", "ü").source.encoding).to eq(Encoding::UTF_8)
     end
 
-    it "asks parse.y as well on an interpreter that compiles with it" do
-      code = "def total(v)\n  return unless v in nil[size: [first]]\n  first\nend\n"
+    # Prism leaves the name of a regexp's character property unchecked, where
+    # parse.y compiles the regexp and rejects a name it does not know.
+    context "when only Prism parses the mutated def" do
+      let(:source) { "def total(name)\n  name.match?(/\\p{Foo}/) ? 1 : 2\nend\n" }
 
-      expect(parse(code, "first\nend", "first + 1\nend", prism_interpreter: true)).not_to be_nil
-      expect(parse(code, "first\nend", "first + 1\nend", prism_interpreter: false)).to be_nil
+      it "asks parse.y as well on an interpreter that compiles with it" do
+        expect(parse(source, "1", "3", prism_interpreter: true)).not_to be_nil
+        expect(parse(source, "1", "3", prism_interpreter: false)).to be_nil
+      end
+
+      it "takes the interpreter's parser from SyntaxCheck by default" do
+        expect(parse(source, "1", "3").nil?).to eq(!Evilution::AST::SyntaxCheck::PRISM_INTERPRETER)
+      end
     end
 
     it "takes a mutated def parse.y accepts too on an interpreter that compiles with it" do
@@ -239,12 +247,6 @@ RSpec.describe Evilution::AST::DefRegion do
       code = "#!/usr/bin/env ruby #{"é" * 40}\n# coding: us-ascii\ndef total\n  1\nend\n"
 
       expect(parse(code, "  1", "  2")).to be_nil
-    end
-
-    it "takes the interpreter's parser from SyntaxCheck by default" do
-      code = "def total(v)\n  return unless v in nil[size: [first]]\n  first\nend\n"
-
-      expect(parse(code, "first\nend", "first + 1\nend").nil?).to eq(!Evilution::AST::SyntaxCheck::PRISM_INTERPRETER)
     end
   end
 

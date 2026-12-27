@@ -38,6 +38,24 @@ RSpec.describe Evilution::Mutator::Operator::BlockParamRemoval do
       expect(muts.first.mutated_source).to include("def with_keyword_and_block(name:)\n")
     end
 
+    it "removes the separator, not a comma inside a comment between the parameters" do
+      muts = mutations_for("comma_in_comment")
+
+      expect(muts.length).to eq(1)
+      expect(muts.first.mutated_source).to include("def comma_in_comment(first)\n")
+      expect(muts.first.parse_status).to eq(:ok)
+    end
+
+    it "keeps every other kind of parameter that precedes the block param" do
+      muts = mutations_for("every_parameter_kind")
+
+      expect(muts.length).to eq(1)
+      expect(muts.first.mutated_source).to include(
+        "def every_parameter_kind(first, (second, third), fourth = 4, *rest, fifth, key:, opt: 6, **others)\n"
+      )
+      expect(muts.first.parse_status).to eq(:ok)
+    end
+
     it "skips methods without block param" do
       muts = mutations_for("no_block_param")
 

@@ -85,17 +85,13 @@ class Evilution::Mutator::Operator::BlockParamRemoval < Evilution::Mutator::Base
     )
   end
 
-  # Range covering ", &block" — from the comma before the block param to the end of the block param.
+  # Range covering ", &block". It starts where the parameter before the block
+  # ends, so the separator goes together with any comment that follows it.
+  # Prism lists the parameters in source order, with the block last.
   def block_param_removal_range(node)
-    params_loc = node.parameters.location
-    block_loc = node.parameters.block.location
-    comma_pos = params_text(params_loc).byterindex(",", block_loc.start_offset - params_loc.start_offset - 1)
+    *, preceding, block = node.parameters.compact_child_nodes
 
-    [params_loc.start_offset + comma_pos, end_offset(block_loc)]
-  end
-
-  def params_text(params_loc)
-    @file_source.byteslice(params_loc.start_offset, params_loc.length)
+    [end_offset(preceding.location), end_offset(block.location)]
   end
 
   def end_offset(loc)
