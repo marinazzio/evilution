@@ -23,8 +23,8 @@ require_relative "../ast"
 # regexp Ruby refuses to compile: Prism reads the literal, and the compiler
 # rejects the pattern later. Compiling every mutant whole to find out would
 # cost far more than the parse, so only an edit made inside a regexp literal
-# is compiled, and only that literal (see AST::RegexpEdit, asked by
-# Mutator::Base).
+# is compiled, and only that literal (see AST::RegexpLiterals, asked
+# by Mutator::EditCheck).
 module Evilution::AST::SyntaxCheck
   # How the interpreter says it compiles: `ruby 3.4.1 (...) +PRISM [...]`.
   PRISM_INTERPRETER = RUBY_DESCRIPTION.include?("+PRISM")

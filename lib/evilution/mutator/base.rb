@@ -10,12 +10,12 @@ require_relative "../integration/loading/body_call_neutralizer"
 require_relative "../ast/heredoc_span"
 require_relative "../ast/parse_cache"
 require_relative "../ast/source_surgeon"
-require_relative "../ast/def_region"
-require_relative "../ast/regexp_edit"
+require_relative "../ast/regexp_literals"
 require_relative "../ast/class_body"
 require_relative "line_range_filter"
 require_relative "restore_source_cache"
 require_relative "load_sources"
+require_relative "edit_check"
 
 class Evilution::Mutator::Base < Prism::Visitor
   include Evilution::Mutator::Primitives
@@ -61,7 +61,7 @@ class Evilution::Mutator::Base < Prism::Visitor
     @file_source = file_source || File.read(subject.file_path)
     @mutations = []
     @filter = filter
-    @def_region = nil
+    @edit_check = nil
     @load_sources = nil
   end
 
@@ -124,27 +124,16 @@ class Evilution::Mutator::Base < Prism::Visitor
   # The check, a parse, is left until the filter has passed the mutation
   # unless the mutation hangs on it.
   def checked_unless_ignored(node, mutated, edit, skip_unparseable)
-    surgery = check(node, mutated, edit) if skip_unparseable
+    surgery = check(mutated, edit) if skip_unparseable
     return if skip_unparseable && surgery.unparseable?
     return if ignored?(node, mutated, edit[:replacement])
 
-    surgery || check(node, mutated, edit)
+    surgery || check(mutated, edit)
   end
 
-  # A mutation inside the subject's method is checked by parsing the method
-  # alone when that settles it (see AST::DefRegion); the whole file is
-  # parsed otherwise. Neither parse compiles a regexp, so an edit inside a
-  # regexp literal is compiled first. That is seen by the node: an operator
-  # that edits a pattern has to hand over the regexp's own node, and one that
-  # writes a new regexp has to compile it itself.
-  def check(node, mutated, edit)
-    return Evilution::AST::SourceSurgeon.refuse(mutated) unless Evilution::AST::RegexpEdit.compiles?(node, **edit)
-
-    Evilution::AST::SourceSurgeon.check(mutated) { def_region.parse(**edit) }
-  end
-
-  def def_region
-    @def_region ||= Evilution::AST::DefRegion.new(@file_source, @subject.node)
+  def check(mutated, edit)
+    @edit_check ||= Evilution::Mutator::EditCheck.new(@subject, @file_source)
+    @edit_check.call(mutated, edit)
   end
 
   def ignored?(node, mutated_source, replacement)
@@ -263,6 +252,7 @@ class Evilution::Mutator::Base < Prism::Visitor
   def self.clear_parse_cache!
     Evilution::AST::ParseCache.clear!
     Evilution::AST::ClassBody.clear!
+    Evilution::AST::RegexpLiterals.clear!
     Evilution::Mutator::RestoreSourceCache.clear!
   end
 end

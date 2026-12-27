@@ -670,6 +670,31 @@ RSpec.describe Evilution::Mutator::Base do
         expect(outcomes).to eq([["Digit", :ok], ["Foo", :unparseable]])
       end
     end
+
+    context "when an operator is at work inside an interpolation" do
+      let(:outcomes) do
+        subject = Evilution::AST::Parser.new.call(tmpfile.path).first
+        operator_class.new.call(subject).map { |mutation| [mutation.mutated_source[%r{/.+/}], mutation.parse_status] }
+      end
+
+      context "with an operator that drops what does not parse" do
+        let(:operator_class) { Evilution::Mutator::Operator::BooleanOperandPromotion }
+        let(:source) { "def word?(v, x)\n  v.match?(/(?<!\#{x && \"a+\"})c/)\nend\n" }
+
+        it "keeps only the mutation Ruby compiles" do
+          expect(outcomes).to eq([["/(?<!\#{x})c/", :ok]])
+        end
+      end
+
+      context "with an operator that reports what does not parse" do
+        let(:operator_class) { Evilution::Mutator::Operator::StringLiteral }
+        let(:source) { "def word?(v)\n  v.match?(/\\p{\#{\"Al\"}pha}/)\nend\n" }
+
+        it "is unparseable when Ruby refuses the pattern" do
+          expect(outcomes).to eq([["/\\p{\#{\"\"}pha}/", :unparseable], ["/\\p{\#{nil}pha}/", :ok]])
+        end
+      end
+    end
   end
 
   describe "#build_eval_source" do
@@ -1169,6 +1194,15 @@ RSpec.describe Evilution::Mutator::Base do
       second = described_class.parsed_tree_for("a.rb", "x = 1\n")
 
       expect(second).not_to equal(first)
+    end
+
+    it "forgets the regexp literals listed" do
+      source = "/a/"
+      listed = Evilution::AST::RegexpLiterals.of("a.rb", source)
+      described_class.clear_parse_cache!
+
+      expect(Evilution::AST::RegexpLiterals.of("a.rb", source)).not_to equal(listed)
+      expect(Evilution::AST::RegexpLiterals.of("a.rb", source)).to be_a(Evilution::AST::RegexpLiterals)
     end
 
     it "forgets the class bodies walked, so no tree is kept past the run" do
