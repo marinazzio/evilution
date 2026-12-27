@@ -61,6 +61,18 @@ RSpec.describe Evilution::AST::SourceSurgeon do
     end
   end
 
+  describe ".refuse" do
+    it "is unparseable without checking the source" do
+      allow(Evilution::AST::SyntaxCheck).to receive(:valid?)
+
+      result = described_class.refuse("x > y")
+
+      expect(result).to have_attributes(source: "x > y", status: :unparseable, region: nil)
+      expect(result).to be_frozen
+      expect(Evilution::AST::SyntaxCheck).not_to have_received(:valid?)
+    end
+  end
+
   describe ".apply" do
     it "replaces text at the given byte offset" do
       source = "age >= 18"

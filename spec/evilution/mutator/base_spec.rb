@@ -629,6 +629,49 @@ RSpec.describe Evilution::Mutator::Base do
     end
   end
 
+  # Prism takes some patterns Ruby does not compile, and which ones changes
+  # between its releases; the verdict is Ruby's either way.
+  describe "a mutation inside a regexp literal" do
+    let(:tmpfile) do
+      file = Tempfile.new(["regexp", ".rb"])
+      file.write(source)
+      file.close
+      file
+    end
+    let(:operator_class) do
+      Class.new(described_class) do
+        def visit_regular_expression_node(node)
+          offset = node.location.start_offset + node.slice.index("Alpha")
+          add_mutation(offset: offset, length: 5, replacement: "Digit", node: node)
+          add_mutation(offset: offset, length: 5, replacement: "Foo", node: node)
+          add_mutation(offset: offset, length: 5, replacement: "Bar", node: node, skip_unparseable: true)
+        end
+      end
+    end
+    let(:outcomes) do
+      subject = Evilution::AST::Parser.new.call(tmpfile.path).first
+      operator_class.new.call(subject).map { |mutation| [mutation.mutated_source[/\{(\w+)\}/, 1], mutation.parse_status] }
+    end
+
+    after { tmpfile.unlink }
+
+    context "when the method alone proves the file parses" do
+      let(:source) { "def word?(v)\n  v.match?(/\\p{Alpha}/)\nend\n" }
+
+      it "is unparseable when Ruby refuses the pattern" do
+        expect(outcomes).to eq([["Digit", :ok], ["Foo", :unparseable]])
+      end
+    end
+
+    context "when the whole file is parsed" do
+      let(:source) { "def word?(v) = v.match?(/\\p{Alpha}/)\n" }
+
+      it "is unparseable when Ruby refuses the pattern" do
+        expect(outcomes).to eq([["Digit", :ok], ["Foo", :unparseable]])
+      end
+    end
+  end
+
   describe "#build_eval_source" do
     let(:operator) do
       op = described_class.new

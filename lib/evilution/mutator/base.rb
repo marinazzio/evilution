@@ -11,6 +11,7 @@ require_relative "../ast/heredoc_span"
 require_relative "../ast/parse_cache"
 require_relative "../ast/source_surgeon"
 require_relative "../ast/def_region"
+require_relative "../ast/regexp_edit"
 require_relative "../ast/class_body"
 require_relative "line_range_filter"
 require_relative "restore_source_cache"
@@ -123,17 +124,22 @@ class Evilution::Mutator::Base < Prism::Visitor
   # The check, a parse, is left until the filter has passed the mutation
   # unless the mutation hangs on it.
   def checked_unless_ignored(node, mutated, edit, skip_unparseable)
-    surgery = check(mutated, edit) if skip_unparseable
+    surgery = check(node, mutated, edit) if skip_unparseable
     return if skip_unparseable && surgery.unparseable?
     return if ignored?(node, mutated, edit[:replacement])
 
-    surgery || check(mutated, edit)
+    surgery || check(node, mutated, edit)
   end
 
   # A mutation inside the subject's method is checked by parsing the method
   # alone when that settles it (see AST::DefRegion); the whole file is
-  # parsed otherwise.
-  def check(mutated, edit)
+  # parsed otherwise. Neither parse compiles a regexp, so an edit inside a
+  # regexp literal is compiled first. That is seen by the node: an operator
+  # that edits a pattern has to hand over the regexp's own node, and one that
+  # writes a new regexp has to compile it itself.
+  def check(node, mutated, edit)
+    return Evilution::AST::SourceSurgeon.refuse(mutated) unless Evilution::AST::RegexpEdit.compiles?(node, **edit)
+
     Evilution::AST::SourceSurgeon.check(mutated) { def_region.parse(**edit) }
   end
 
