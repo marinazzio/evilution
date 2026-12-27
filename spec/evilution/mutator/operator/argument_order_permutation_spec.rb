@@ -131,8 +131,19 @@ RSpec.describe Evilution::Mutator::Operator::ArgumentOrderPermutation do
       expect(mutations_for("    a.preload(:b, :c)\n")).to be_empty
       expect(mutations_for("    a.eager_load(:b, :c)\n")).to be_empty
       expect(mutations_for("    a.without(:b, :c)\n")).to be_empty
+      expect(mutations_for("    a.excluding(:b, :c)\n")).to be_empty
+      expect(mutations_for("    a.slice(\"b\", \"c\")\n")).to be_empty
+      expect(mutations_for("    a.slice(:b, \"c\")\n")).to be_empty
       expect(mutations_for("    Set[a, b]\n")).to be_empty
       expect(mutations_for("    ::Set[a, b]\n")).to be_empty
+    end
+
+    it "still swaps literal-key order-insensitive methods when any argument is not a literal symbol or string" do
+      expect(mutated_lines(mutations_for("    a.slice(0, 3)\n"))).to eq(["a.slice(3, 0)"])
+      expect(mutated_lines(mutations_for("    a.without(b, c)\n"))).to eq(["a.without(c, b)"])
+      expect(mutated_lines(mutations_for("    a.excluding(b, c)\n"))).to eq(["a.excluding(c, b)"])
+      expect(mutated_lines(mutations_for("    a.permit(:b, :c, tags: [])\n"))).to eq(["a.permit(:c, :b, tags: [])"])
+      expect(mutated_lines(mutations_for("    a.slice(\"\#{b}\", \"c\")\n"))).to eq(["a.slice(\"c\", \"\#{b}\")"])
     end
 
     it "still swaps order-sensitive selector methods" do
@@ -141,7 +152,7 @@ RSpec.describe Evilution::Mutator::Operator::ArgumentOrderPermutation do
     end
 
     it "still swaps nested calls inside an order-insensitive call" do
-      expect(mutated_lines(mutations_for("    a.slice(wrap(b, c), :d)\n"))).to eq(["a.slice(wrap(c, b), :d)"])
+      expect(mutated_lines(mutations_for("    a.start_with?(wrap(b, c), d)\n"))).to eq(["a.start_with?(wrap(c, b), d)"])
     end
 
     it "still swaps the index arguments of a receiver other than Set" do

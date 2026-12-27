@@ -23,12 +23,21 @@ class Evilution::Mutator::Operator::ArgumentOrderPermutation < Evilution::Mutato
   # what the string renders is FormatSpecifierSwap's job.
   FORMAT_METHODS = %i[format sprintf printf].freeze
 
-  # Order-sensitive selectors like `values_at` and `pluck` return ordered
-  # results and stay mutated.
-  ORDER_FREE_METHODS = %i[
-    start_with? end_with?
-    permit slice except includes preload eager_load without
-  ].freeze
+  # Core methods that treat their arguments as an unordered set of
+  # alternatives, so any order gives the same answer.
+  ORDER_FREE_METHODS = %i[start_with? end_with?].freeze
+
+  # Set-like Ruby/Rails key and association selectors whose argument order does
+  # not affect the result. `permit` and `slice` reflect argument order in the
+  # returned hash's key order; we accept this because `Hash#==` ignores key
+  # order. Restricting to literal symbol or string arguments keeps
+  # order-sensitive overloads (`String#slice(start, length)`,
+  # `Array#slice(start, length)`) and custom methods (such as
+  # `Identity.without(after, before)`) mutated. Order-sensitive selectors like
+  # `values_at` and `pluck` stay mutated.
+  LITERAL_KEY_ORDER_FREE_METHODS = %i[permit slice except includes preload eager_load without excluding].freeze
+
+  LITERAL_KEY_TYPES = [Prism::SymbolNode, Prism::StringNode].freeze
 
   # Arguments whose position does not map to a single value.
   POSITIONLESS_TYPES = [Prism::SplatNode, Prism::ForwardingArgumentsNode].freeze
@@ -55,9 +64,17 @@ class Evilution::Mutator::Operator::ArgumentOrderPermutation < Evilution::Mutato
   def swappable_call?(node)
     return false if node.name == :[]=
     return false if ORDER_FREE_METHODS.include?(node.name)
+    return false if literal_key_order_free?(node)
     return false if set_literal?(node)
 
     !(node.receiver.nil? && (RAISING_METHODS.include?(node.name) || FORMAT_METHODS.include?(node.name)))
+  end
+
+  def literal_key_order_free?(node)
+    return false unless LITERAL_KEY_ORDER_FREE_METHODS.include?(node.name)
+    return false if node.arguments.nil?
+
+    node.arguments.arguments.all? { |arg| LITERAL_KEY_TYPES.include?(arg.class) }
   end
 
   # `Set[a, b]` builds a set, where the order of elements does not count.
