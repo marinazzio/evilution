@@ -159,7 +159,14 @@ class that owns it.
    builds an immutable `Evilution::Mutation`. Whether the mutated source parses
    is `AST::SyntaxCheck`'s call: Prism first and, on an interpreter that
    compiles with parse.y (Ruby 3.3, or `--parser=parse.y`), parse.y as well,
-   since the two disagree on a few constructs. A mutation inside a method
+   since the two disagree on a few constructs. `Mutator::EditCheck` decides how
+   much is parsed for an edit. Neither Prism parse compiles a
+   regexp, so for an edit inside a regexp literal the edited literal is first
+   compiled on its own (`AST::RegexpLiterals`), and the mutation is unparseable
+   when Ruby refuses it (`/\p{Foo}/`). That covers the code interpolated into a
+   regexp too: with only string literals interpolated, Ruby may fold the pattern
+   and compile it with the file. An operator that writes a regexp where there
+   was none compiles it itself. A mutation inside a method
    subject's `def ... end` is checked on the def alone (`AST::DefRegion`) when
    that settles it, and its eval source is then the file's cached
    neutralization with the mutation spliced in (`Mutator::LoadSources`,

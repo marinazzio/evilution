@@ -39,4 +39,9 @@ module Evilution::AST::SourceSurgeon
     status = Evilution::AST::SyntaxCheck.valid?(mutated) ? :ok : :unparseable
     Result.new(source: mutated, status: status).freeze
   end
+
+  # The result for a source already known not to be Ruby.
+  def self.refuse(mutated)
+    Result.new(source: mutated, status: :unparseable).freeze
+  end
 end

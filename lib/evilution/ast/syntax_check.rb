@@ -18,6 +18,13 @@ require_relative "../ast"
 # So Prism decides first, and where the interpreter does not compile with
 # Prism, parse.y is asked as well. That second parse costs about what the
 # first does and is only paid on those interpreters.
+#
+# On an interpreter that compiles with Prism, .valid? therefore still takes a
+# regexp Ruby refuses to compile: Prism reads the literal, and the compiler
+# rejects the pattern later. Compiling every mutant whole to find out would
+# cost far more than the parse, so only an edit made inside a regexp literal
+# is compiled, and only that literal (see AST::RegexpLiterals, asked
+# by Mutator::EditCheck).
 module Evilution::AST::SyntaxCheck
   # How the interpreter says it compiles: `ruby 3.4.1 (...) +PRISM [...]`.
   PRISM_INTERPRETER = RUBY_DESCRIPTION.include?("+PRISM")
@@ -45,8 +52,25 @@ module Evilution::AST::SyntaxCheck
     true
   end
 
+  # Whether the running interpreter compiles the source, whichever parser it
+  # uses. Meant for a fragment: compiling costs more than parsing. The
+  # fragment is no file of the project, so it is kept out of a running
+  # Coverage. As with parse.y, where there is no compiler to ask, or it fails
+  # for a reason other than syntax, the source is accepted.
+  def self.compiles?(source)
+    return true unless defined?(RubyVM::InstructionSequence)
+
+    without_warnings { RubyVM::InstructionSequence.compile(source, coverage_enabled: false) }
+    true
+  rescue SyntaxError
+    false
+  rescue StandardError
+    true
+  end
+
   # parse.y warns as it parses ("possibly useless use of == in void
-  # context"), which a mutant earns far more often than written code does.
+  # context"), which a mutant earns far more often than written code does. So
+  # does the regexp compiler ("character class has duplicated range").
   def self.without_warnings
     verbose = $VERBOSE
     $VERBOSE = nil

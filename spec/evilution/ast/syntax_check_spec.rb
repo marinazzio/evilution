@@ -137,6 +137,56 @@ RSpec.describe Evilution::AST::SyntaxCheck do
     end
   end
 
+  describe ".compiles?" do
+    it "accepts source the interpreter compiles" do
+      expect(described_class.compiles?("/\\p{Alpha}/")).to be(true)
+    end
+
+    it "rejects a regexp the interpreter refuses" do
+      expect(described_class.compiles?("/\\p{Foo}/")).to be(false)
+    end
+
+    it "keeps the warnings the compiler has about the source to itself" do
+      check = lambda do
+        previous = $VERBOSE
+        $VERBOSE = true
+        described_class.compiles?("/[aa]/")
+      ensure
+        $VERBOSE = previous
+      end
+
+      expect(&check).to output("").to_stderr
+    end
+
+    it "leaves no entry in a running coverage" do
+      allow(RubyVM::InstructionSequence).to receive(:compile)
+
+      described_class.compiles?("/a/")
+
+      expect(RubyVM::InstructionSequence).to have_received(:compile).with("/a/", coverage_enabled: false)
+    end
+
+    it "accepts the source when compiling fails for a reason other than syntax" do
+      allow(RubyVM::InstructionSequence).to receive(:compile).and_raise(ArgumentError, "invalid byte sequence")
+
+      expect(described_class.compiles?("/a/")).to be(true)
+    end
+
+    it "accepts the source on a Ruby that has no compiler to ask" do
+      hide_const("RubyVM::InstructionSequence")
+
+      expect(described_class.compiles?("/\\p{Foo}/")).to be(true)
+    end
+
+    it "does not reach for the compiler where there is none" do
+      hide_const("RubyVM::InstructionSequence")
+      allow(described_class).to receive(:without_warnings).and_call_original
+
+      expect(described_class.compiles?("/a/")).to be(true)
+      expect(described_class).not_to have_received(:without_warnings)
+    end
+  end
+
   # The check as a parse.y interpreter runs it. Ruby 3.3 compiles with
   # parse.y unless told otherwise; later versions take a flag for it.
   describe "under an interpreter that compiles with parse.y" do
