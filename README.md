@@ -67,7 +67,7 @@ BUNDLE_GEMFILE=Gemfile.local bundle exec evilution run lib/foo.rb
 
 The first command writes a sibling `Gemfile.local.lock`. Decide whether to commit or `.gitignore` it the same way you would for any developer-only Gemfile — typically gitignored when only one or two engineers run mutation testing locally, committed when CI also runs evilution against the sidecar Gemfile.
 
-The evilution gemspec already declares `prism >= 1.5, < 2`, so adding the `gem "prism"` line above is only necessary on stacks that also pin prism in `Gemfile.lock`.
+The evilution gemspec already declares `prism >= 1.5, < 3`, so adding the `gem "prism"` line above is only necessary on stacks that also pin prism in `Gemfile.lock`.
 
 ## Migrating from `mutant`
 
@@ -582,7 +582,7 @@ Compatibility policy for the `1.x` gem line:
 | `neutral`    | No verdict: the tests failed only on examples that were already failing in the baseline, or the test process crashed on infrastructure (DB lock, statement timeout) rather than on the mutation. Every neutral records which of the two, and the report groups them by it | excluded          |
 | `equivalent` | Mutation is provably identical to the original (e.g. no-op replacement) | excluded          |
 | `unresolved` | No spec file resolved for the mutated source — **coverage gap, not a failure**. Use `--fallback-full-suite` to run the full suite instead. | excluded |
-| `unparseable` | Mutated source failed to parse (e.g. dangling heredoc opener after `method_body_replacement`). Short-circuited — never executed. | excluded |
+| `unparseable` | Mutated source failed to parse (e.g. dangling heredoc opener after `method_body_replacement`), or the edited regexp is one Ruby refuses to compile. Short-circuited — never executed. | excluded |
 | `uncovered`  | No example executes the lines the mutation changes (coverage targeting only, see [Uncovered mutations](#uncovered-mutations)). Never executed — it could only have survived. | denominator only, as survived |
 
 Unresolved mutations indicate a missing test mapping — the file has no corresponding test file that the resolver could find (for example, an RSpec `_spec.rb` file or a Minitest `_test.rb` file, depending on configuration). The resolver searches the `lib/`-mirrored path, common non-mirrored buckets (`spec/unit`, `spec/lib`, `test/unit`, `test/lib`), and the flat `test_`-prefixed Minitest/Test::Unit convention (`test/test_connection_pool_timed_stack.rb`), so a high unresolved rate usually means a genuinely missing or unconventionally-placed test; a run that leaves many mutations unresolved prints an unresolved-rate warning with a best-guess spec path per source file. They are reported separately so you can act on them (add a test, adjust test naming, pass `--spec`, or opt in to the full-suite fallback) without inflating the error count.
@@ -1176,7 +1176,7 @@ This is intentional: a fuzzy content/grep match would pick a wrong-but-plausible
 ```bash
 # run a directory of specs you know covers the file (--spec-dir globs it)
 bundle exec evilution mutate lib/aasm/base.rb --spec-dir spec/unit
-# or name explicit files as a single comma-separated --spec value (no shell glob)
+# or name explicit files, comma-separated or with --spec repeated (no shell glob)
 bundle exec evilution mutate lib/aasm/base.rb --spec spec/unit/event_spec.rb,spec/unit/callbacks_spec.rb
 
 # or run the whole suite per mutation (slower, but correct-by-superset)

@@ -75,7 +75,8 @@ module Evilution::MCP::InfoTool::StatusGlossary
     },
     {
       "status" => "unparseable",
-      "meaning" => "Mutated source failed to parse (e.g. dangling heredoc after method_body_replacement). " \
+      "meaning" => "Mutated source failed to parse (e.g. dangling heredoc after method_body_replacement), " \
+                   "or the edited regexp is one Ruby refuses to compile. " \
                    "Short-circuited before execution; no test run was attempted.",
       "counted_in_score" => false
     }
