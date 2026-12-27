@@ -59,14 +59,19 @@ class Evilution::Mutator::Operator::BlockParamRemoval < Evilution::Mutator::Base
   end
 
   def remove_entire_params(node)
-    start_offset = node.lparen_loc.start_offset
-    end_offset = node.rparen_loc.start_offset + node.rparen_loc.length
+    start_offset, end_pos = entire_params_range(node)
     add_mutation(
       offset: start_offset,
-      length: end_offset - start_offset,
+      length: end_pos - start_offset,
       replacement: "",
       node: node
     )
+  end
+
+  def entire_params_range(node)
+    return [node.lparen_loc.start_offset, end_offset(node.rparen_loc)] if node.lparen_loc
+
+    [node.name_loc.end_offset, end_offset(node.parameters.location)]
   end
 
   def remove_block_param(node)
