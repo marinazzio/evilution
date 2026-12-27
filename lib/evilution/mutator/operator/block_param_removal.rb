@@ -69,7 +69,7 @@ class Evilution::Mutator::Operator::BlockParamRemoval < Evilution::Mutator::Base
   end
 
   def entire_params_range(node)
-    return [node.lparen_loc.start_offset, end_offset(node.rparen_loc)] if node.lparen_loc && node.rparen_loc
+    return [node.lparen_loc.start_offset, end_offset(node.rparen_loc)] if node.lparen_loc
 
     [node.name_loc.end_offset, end_offset(node.parameters.location)]
   end
