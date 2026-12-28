@@ -27,7 +27,8 @@ class Evilution::AST::RegexpPattern
   def self.parse(node)
     return nil unless node.is_a?(Prism::RegularExpressionNode)
 
-    new(node)
+    pattern = new(node)
+    pattern if pattern.source_aligned?
   rescue Regexp::Parser::Error
     nil
   end
@@ -39,6 +40,12 @@ class Evilution::AST::RegexpPattern
     @byte_offsets = byte_offsets_of(@text)
     @tokens = scan_tokens
     @root = Regexp::Parser.parse(@text, options: @options)
+  end
+
+  # regexp_parser can split \u{61 62}+ into \u{61}\u{62}+. Its offsets
+  # then refer to the expanded spelling, not the source we would edit.
+  def source_aligned?
+    @root.to_s(:original) == @text
   end
 
   # Yields every expression of the parsed pattern with its start and end

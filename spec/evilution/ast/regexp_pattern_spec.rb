@@ -24,6 +24,10 @@ RSpec.describe Evilution::AST::RegexpPattern do
   end
 
   describe ".parse" do
+    it "returns nil when the parser expands a quantified codepoint list" do
+      expect(pattern_in('x = /\u{61 62}+/')).to be_nil
+    end
+
     it "returns nil for an interpolated regexp" do
       expect(pattern_in("x = /a\#{b}c/\n")).to be_nil
     end
