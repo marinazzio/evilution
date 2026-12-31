@@ -56,6 +56,36 @@ RSpec.describe Evilution::Mutator::Operator::BlockParamRemoval do
       expect(muts.first.parse_status).to eq(:ok)
     end
 
+    it "keeps a heredoc body that sits between the last parameter and the block param" do
+      muts = mutations_for("heredoc_body_before_block")
+
+      expect(muts.length).to eq(1)
+      expect(muts.first.mutated_source).to match(
+        /def heredoc_body_before_block\(first = <<~TEXT\n    日本語\n  TEXT\n +\)\n    block\.call/
+      )
+      expect(muts.first.parse_status).to eq(:ok)
+    end
+
+    it "keeps the heredoc bodies of every earlier parameter" do
+      muts = mutations_for("heredoc_bodies_of_earlier_params")
+
+      expect(muts.length).to eq(1)
+      expect(muts.first.mutated_source).to match(
+        /second = \[<<~TWO\], third = 3\n    one\n  ONE\n    two\n  TWO\n +\)\n    block\.call/
+      )
+      expect(muts.first.parse_status).to eq(:ok)
+    end
+
+    it "leaves a heredoc body that follows the signature in place" do
+      muts = mutations_for("heredoc_body_after_block")
+
+      expect(muts.length).to eq(1)
+      expect(muts.first.mutated_source).to include(
+        "def heredoc_body_after_block(first = <<~TEXT)\n    text\n  TEXT\n    block.call(first)\n"
+      )
+      expect(muts.first.parse_status).to eq(:ok)
+    end
+
     it "skips methods without block param" do
       muts = mutations_for("no_block_param")
 
