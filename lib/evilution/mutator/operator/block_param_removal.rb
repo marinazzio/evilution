@@ -80,9 +80,21 @@ class Evilution::Mutator::Operator::BlockParamRemoval < Evilution::Mutator::Base
     add_mutation(
       offset: remove_start,
       length: remove_end - remove_start,
-      replacement: "",
+      replacement: heredoc_bodies_before_block(node, remove_start),
       node: node
     )
+  end
+
+  # The lines from the separator to the block parameter when they hold the body
+  # of a heredoc opened by an earlier parameter, which has to stay.
+  def heredoc_bodies_before_block(node, separator_start)
+    params = node.parameters
+    start = params.location.start_offset
+    block_start = params.block.location.start_offset
+    bodies_end = start + Evilution::AST::HeredocSpan.extend_length(node: params, offset: start, length: separator_start - start)
+    return "" unless bodies_end > separator_start && bodies_end < block_start
+
+    byteslice_source(separator_start, block_start - separator_start)[/\n.*/m]
   end
 
   # Range covering ", &block". It starts where the parameter before the block

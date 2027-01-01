@@ -23,6 +23,28 @@ class BlockParamRemovalExample
     block.call(first, second, third, fourth, rest, fifth, key, opt, others)
   end
 
+  def heredoc_body_before_block(first = <<~TEXT, # one, two
+    日本語
+  TEXT
+                                &block)
+    block.call(first)
+  end
+
+  def heredoc_bodies_of_earlier_params(first = <<~ONE, second = [<<~TWO], third = 3,
+    one
+  ONE
+    two
+  TWO
+                                       &block)
+    block.call(first, second, third)
+  end
+
+  def heredoc_body_after_block(first = <<~TEXT, &block)
+    text
+  TEXT
+    block.call(first)
+  end
+
   def no_block_param(a, b)
     a + b
   end
