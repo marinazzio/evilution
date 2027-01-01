@@ -24,10 +24,14 @@ class Evilution::AST::RegexpPattern
   # patterns are only known at runtime — and when regexp_parser cannot read
   # the pattern (including one that is not valid in its encoding), so callers
   # simply emit no mutants.
+  # regexp_parser expands a quantified codepoint list such as \u{61 62}+ into
+  # \u{61}\u{62}+, which shifts its expression offsets. Skip that rare spelling
+  # for all operators, including those that only need the scanner's valid offsets.
   def self.parse(node)
     return nil unless node.is_a?(Prism::RegularExpressionNode)
 
-    new(node)
+    pattern = new(node)
+    pattern if pattern.source_aligned?
   rescue Regexp::Parser::Error
     nil
   end
@@ -39,6 +43,10 @@ class Evilution::AST::RegexpPattern
     @byte_offsets = byte_offsets_of(@text)
     @tokens = scan_tokens
     @root = Regexp::Parser.parse(@text, options: @options)
+  end
+
+  def source_aligned?
+    @root.to_s(:original) == @text
   end
 
   # Yields every expression of the parsed pattern with its start and end

@@ -13,6 +13,11 @@ RSpec.describe Evilution::Mutator::Operator::RegexpAlternationBranchDeletion do
   end
 
   describe "#call" do
+    it "skips an expanded codepoint escape without losing ordinary alternations" do
+      expect(mutated_patterns('/\u{61 62}+/')).to be_empty
+      expect(mutated_patterns('/\u{61 62}(a|b)/')).to eq(['/\u{61 62}(b)/', '/\u{61 62}(a)/'])
+    end
+
     it "deletes each branch of an alternation in turn" do
       expect(mutated_patterns("/cat|dog/")).to eq(["/dog/", "/cat/"])
       expect(mutated_patterns("/a|b|c/")).to eq(["/b|c/", "/a|c/", "/a|b/"])
