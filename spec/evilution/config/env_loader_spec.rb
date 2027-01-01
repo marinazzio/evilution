@@ -5,7 +5,13 @@ require "evilution/config"
 
 RSpec.describe Evilution::Config::EnvLoader do
   describe ".load" do
-    before { ENV.delete("EV_DISABLE_EXAMPLE_TARGETING") }
+    around do |example|
+      original = ENV.fetch("EV_DISABLE_EXAMPLE_TARGETING", nil)
+      ENV.delete("EV_DISABLE_EXAMPLE_TARGETING")
+      example.run
+    ensure
+      ENV["EV_DISABLE_EXAMPLE_TARGETING"] = original
+    end
 
     it "returns {} when EV_DISABLE_EXAMPLE_TARGETING is unset" do
       expect(described_class.load).to eq({})
