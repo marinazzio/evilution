@@ -5,7 +5,13 @@ require "evilution/config"
 
 RSpec.describe Evilution::Config::Sources do
   describe ".merge" do
-    before { ENV.delete("EV_DISABLE_EXAMPLE_TARGETING") }
+    around do |example|
+      original = ENV.fetch("EV_DISABLE_EXAMPLE_TARGETING", nil)
+      ENV.delete("EV_DISABLE_EXAMPLE_TARGETING")
+      example.run
+    ensure
+      ENV["EV_DISABLE_EXAMPLE_TARGETING"] = original
+    end
 
     it "returns DEFAULTS when no file, no env, no explicit" do
       allow(Evilution::Config::FileLoader).to receive(:load).and_return({})
