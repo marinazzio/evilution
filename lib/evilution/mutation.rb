@@ -26,7 +26,7 @@ class Evilution::Mutation
   # restore_source: the original file, evaluated after the mutation's tests
   # to put back what applying it changed (see
   # Mutator::LoadSources#restore_source). nil when a mutation was built
-  # without one.
+  # without one, and once its sources are released (see strip_sources!).
   attr_reader :subject, :operator_name, :parse_status, :location, :restore_source
 
   def initialize(subject:, operator_name:, sources:, location:,
@@ -101,6 +101,8 @@ class Evilution::Mutation
   def strip_sources!
     diff # ensure diff is cached before clearing sources
     @sources = STRIPPED_SOURCES
+    @eval_source = nil
+    @restore_source = nil
   end
 
   def to_s
