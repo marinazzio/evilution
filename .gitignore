@@ -30,3 +30,5 @@ Gemfile.benchmark_perf*
 .beads.gate.lock
 .beads/backup.lock
 .beads/embeddeddolt.gate.lock
+
+docs/plans/

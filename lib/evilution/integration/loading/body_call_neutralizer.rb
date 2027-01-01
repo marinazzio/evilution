@@ -19,10 +19,13 @@ require_relative "neutralization"
 # Strategy: walk Prism tree, find CallNodes that sit directly under a class
 # or module body (not inside a def). Calls on a small allowlist of patterns
 # known to be idempotent (`include`, `attr_*`, visibility modifiers, etc.)
-# are preserved; everything else has its source range replaced with `()`.
+# are preserved. Other candidate calls normally have their source range
+# replaced with `()`.
 # A call spanning several lines leaves its line breaks behind, so the source
-# keeps its line count. Edits are applied from the end of the source backwards
-# to keep earlier offsets valid.
+# keeps its line count. Calls whose heredocs are interleaved with other
+# statements are skipped without removing their heredoc syntax.
+# Edits are applied from the end of the source backwards to keep earlier
+# offsets valid.
 class Evilution::Integration::Loading::BodyCallNeutralizer
   IDEMPOTENT_CALLS = %i[
     include extend prepend using
@@ -39,6 +42,9 @@ class Evilution::Integration::Loading::BodyCallNeutralizer
   # warnings turns into an error for every mutation of the file. `()` evaluates
   # to nil without the warning on every supported Ruby (`(nil)` still warns on 3.3).
   REPLACEMENT = "()"
+  SKIP_CALL_START = "if false; "
+  SKIP_CALL_END = "; end"
+  private_constant :SKIP_CALL_START, :SKIP_CALL_END
 
   REDECLARATION = "::Evilution::Integration::Loading::ConcernRedeclaration"
   GUARD = "#{REDECLARATION}.skipping? or ".freeze
@@ -120,7 +126,7 @@ class Evilution::Integration::Loading::BodyCallNeutralizer
     result = Prism.parse(source)
     return Evilution::Integration::Loading::Neutralization.new(source: source, edits: nil) if result.failure?
 
-    edits = collect_edits(source, result.value, Kept.new(nil, nil, nil)).sort_by!(&:first)
+    edits = collect_edits(source, result.value, Kept.new(nil, nil, nil))
     neutralized = edits.empty? ? source : apply_edits(source, edits)
     Evilution::Integration::Loading::Neutralization.new(source: neutralized, edits: edits.freeze)
   end
@@ -150,14 +156,15 @@ class Evilution::Integration::Loading::BodyCallNeutralizer
 
   def collect_edits(source, tree, kept)
     edits = []
-    walker = Walker.new(source, IDEMPOTENT_CALLS, edits, kept)
+    heredocs = source.include?("<<") ? HeredocCollector.collect(tree) : {}
+    walker = Walker.new(source, edits, kept, heredocs)
     walker.visit(tree)
-    edits
+    edits.sort_by!(&:first)
   end
 
   def apply_edits(source, edits)
     bytes = source.b
-    edits.sort_by!(&:first).reverse_each do |start_offset, end_offset, replacement|
+    edits.reverse_each do |start_offset, end_offset, replacement|
       bytes[start_offset, end_offset - start_offset] = replacement.b
     end
     bytes.force_encoding(source.encoding)
@@ -171,14 +178,14 @@ class Evilution::Integration::Loading::BodyCallNeutralizer
       Prism::ConstantAndWriteNode, Prism::ConstantPathAndWriteNode
     ].freeze
 
-    def initialize(source, allowlist, edits, kept)
+    def initialize(source, edits, kept, heredocs)
       super()
       @source = source
-      @allowlist = allowlist
       @edits = edits
       @keep_offset = kept.offset
       @keep_lines = kept.lines
       @keep_source = kept.source
+      @heredocs = heredocs
     end
 
     def visit_class_node(node)
@@ -209,11 +216,11 @@ class Evilution::Integration::Loading::BodyCallNeutralizer
       body_node.body.each do |stmt|
         next unless neutralizable?(stmt)
 
-        edit = edit_for(stmt)
-        if kept?(edit)
+        heredocs = heredocs_in(stmt)
+        if kept?(stmt, heredocs)
           scan_kept(stmt)
         elsif !registration_only?(stmt)
-          @edits << edit
+          neutralize(stmt, heredocs)
         end
       end
     end
@@ -241,8 +248,8 @@ class Evilution::Integration::Loading::BodyCallNeutralizer
     def wrap_callbacks(stmt)
       return unless @keep_lines && Evilution::AST::CallbackDeclaration.match?(stmt)
 
-      start_offset = stmt.location.start_offset
-      end_offset = stmt.location.end_offset
+      start_offset = stmt.start_offset
+      end_offset = stmt.end_offset
       arguments = ["self", "__FILE__", "#{@keep_lines.first}..#{@keep_lines.last}"]
       arguments.push(@keep_source.dump, "binding") if @keep_source
       @edits << [start_offset, start_offset, "#{CALLBACKS}.call(#{arguments.join(", ")}) { "]
@@ -262,7 +269,7 @@ class Evilution::Integration::Loading::BodyCallNeutralizer
       return unless block && block.body.is_a?(Prism::StatementsNode)
 
       guard_others(block)
-      end_offset = stmt.location.end_offset
+      end_offset = stmt.end_offset
       @edits << [end_offset, end_offset, redeclare]
     end
 
@@ -288,7 +295,7 @@ class Evilution::Integration::Loading::BodyCallNeutralizer
     end
 
     def guard_call(call)
-      return guard(call) unless kept?(edit_for(call))
+      return guard(call) unless holds_offset?(call)
 
       machine = Evilution::AST::AasmDeclaration.machine_block(call)
       guard_others(machine) if machine && machine.body.is_a?(Prism::StatementsNode)
@@ -296,17 +303,17 @@ class Evilution::Integration::Loading::BodyCallNeutralizer
     end
 
     def guard(statement)
-      start_offset = statement.location.start_offset
+      start_offset = statement.start_offset
       @edits << [start_offset, start_offset, GUARD]
     end
 
     def holds_offset?(node)
-      kept?([node.location.start_offset, node.location.end_offset])
+      kept?(node, heredocs_in(node))
     end
 
     def neutralizable?(stmt)
       return false unless stmt.is_a?(Prism::CallNode)
-      return false if @allowlist.include?(stmt.name)
+      return false if IDEMPOTENT_CALLS.include?(stmt.name)
 
       stmt.receiver.nil? || stmt.receiver.is_a?(Prism::SelfNode)
     end
@@ -318,49 +325,100 @@ class Evilution::Integration::Loading::BodyCallNeutralizer
       return unless block && block.body.is_a?(Prism::StatementsNode)
 
       block.body.body.grep(Prism::CallNode).each do |declaration|
-        edit = edit_for(declaration)
-        @edits << edit unless kept?(edit)
+        heredocs = heredocs_in(declaration)
+        neutralize(declaration, heredocs) unless kept?(declaration, heredocs)
       end
     end
 
-    # The lines a blanked call took up are kept as empty lines: everything
-    # after it then sits on the line it has in the file, which is where a proc
-    # created by this source says it was written.
-    def edit_for(call)
-      start_offset = call.location.start_offset
-      end_offset = replacement_end_offset(call)
-      [start_offset, end_offset, REPLACEMENT + ("\n" * @source.byteslice(start_offset...end_offset).count("\n"))]
+    # Skip subtree walks when the file-wide check finds no heredocs.
+    def heredocs_in(node)
+      @heredocs.empty? ? @heredocs : HeredocCollector.collect(node)
     end
 
-    def kept?((start_offset, end_offset, _replacement))
-      @keep_offset && @keep_offset.between?(start_offset, end_offset)
+    def kept?(node, heredocs)
+      return false unless @keep_offset
+      return true if heredocs.any? { |_, body| body.cover?(@keep_offset) }
+      return false unless @keep_offset.between?(node.start_offset, node.end_offset)
+
+      !foreign_heredoc?(node, heredocs, offset: @keep_offset)
     end
 
-    # Prism CallNode location ends at the close of the call syntax (e.g. the
-    # closing `)` or the `<<~MARKER` opener for a heredoc argument). It does
-    # NOT include the heredoc body lines or the trailing terminator. Replacing
-    # only the CallNode range leaves the heredoc body orphaned, producing a
-    # parse error. Extend the range to cover any heredoc terminators inside
-    # the call.
-    def replacement_end_offset(call)
-      collector = HeredocEndCollector.new
-      collector.visit(call)
-      [call.location.end_offset, *collector.end_offsets].max
+    # A later call's node can span an earlier sibling's heredoc body.
+    # Bodies that begin before this node may enclose it in an interpolation.
+    def foreign_heredoc?(node, heredocs, offset: nil)
+      @heredocs.any? do |anchor, body|
+        next false unless body.begin > node.start_offset && body.begin < node.end_offset
+        next false if heredocs.key?(anchor)
+
+        offset.nil? || body.cover?(offset)
+      end
+    end
+
+    # Keep the original text of an interleaved call while skipping its
+    # execution. Removing its opener and leaving blank lines would put those
+    # lines inside the next heredoc's body.
+    def neutralize(node, heredocs)
+      start_offset = node.start_offset
+      end_offset = node.end_offset
+
+      if interleaved_heredocs?(node, heredocs)
+        return @edits.push(
+          [start_offset, start_offset, SKIP_CALL_START],
+          [end_offset, end_offset, SKIP_CALL_END]
+        )
+      end
+
+      end_offset = extended_end_offset(end_offset, heredocs)
+      # The lines a blanked call took up are kept as empty lines: everything
+      # after it then sits on the line it has in the file, which is where a proc
+      # created by this source says it was written.
+      line_breaks = @source.byteslice(start_offset...end_offset).count("\n")
+      @edits << [start_offset, end_offset, REPLACEMENT + ("\n" * line_breaks)]
+    end
+
+    def interleaved_heredocs?(node, heredocs)
+      return true if foreign_heredoc?(node, heredocs)
+
+      covered_end = node.end_offset
+      heredocs.values.sort_by(&:begin).each do |body|
+        if covered_end < body.begin
+          gap = @source.byteslice(covered_end...body.begin)
+          return true if gap.b.match?(/\S/)
+        end
+
+        covered_end = [covered_end, body.end].max
+      end
+      false
+    end
+
+    # Preserve the terminator's newline so later code stays on its line.
+    # For a terminator at EOF without a newline, the enclosing syntax before
+    # the heredoc body causes the call to be wrapped in `if false`.
+    def extended_end_offset(end_offset, heredocs)
+      last_body = heredocs.values.map(&:end).max
+      return end_offset unless last_body && last_body > end_offset
+
+      last_body - 1
     end
   end
   private_constant :Walker
 
-  class HeredocEndCollector < Prism::Visitor
-    attr_reader :end_offsets
+  class HeredocCollector < Prism::Visitor
+    attr_reader :bodies
+
+    def self.collect(node)
+      collector = new
+      collector.visit(node)
+      collector.bodies
+    end
 
     def initialize
       super
-      @end_offsets = []
+      @bodies = {}
     end
 
     def visit_string_node(node)
       record_if_heredoc(node)
-      super
     end
 
     def visit_interpolated_string_node(node)
@@ -375,26 +433,24 @@ class Evilution::Integration::Loading::BodyCallNeutralizer
 
     def visit_x_string_node(node)
       record_if_heredoc(node)
-      super
     end
 
     private
 
     def record_if_heredoc(node)
-      return unless node.respond_to?(:heredoc?) && node.heredoc?
+      return unless node.heredoc?
 
       closing = node.closing_loc
       return unless closing
 
-      # Prism's heredoc closing_loc includes the leading whitespace and the
-      # trailing newline of the terminator line (e.g. "    CODE\n"). Excluding
-      # that newline preserves line structure so subsequent code lands on its
-      # own line after the replacement.
-      end_off = closing.end_offset
-      slice = closing.slice
-      end_off -= 1 if slice && slice.end_with?("\n")
-      @end_offsets << end_off
+      @bodies[node.opening_loc.start_offset] = (body_start(node)...closing.end_offset)
+    end
+
+    def body_start(node)
+      content = node.respond_to?(:content_loc) ? node.content_loc : node.parts.first
+
+      content.start_offset - content.start_column
     end
   end
-  private_constant :HeredocEndCollector
+  private_constant :HeredocCollector
 end

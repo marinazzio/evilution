@@ -221,6 +221,31 @@ RSpec.describe Evilution::Integration::Loading::BodyCallNeutralizer do
       expect(result).to include("limit = 3")
     end
 
+    it "keeps an empty machine block when the offset is in the call's arguments" do
+      empty_machine = "class Order\n  register :orders\n  aasm column: :status do\n  end\nend\n"
+
+      result = neutralizer.call(empty_machine, keep_offset: empty_machine.index(":status"))
+
+      expect(result).to eq(empty_machine.sub("register :orders", "()"))
+    end
+
+    it "preserves a machine block with rescue when the offset is in the call's arguments" do
+      rescued_machine = <<~RUBY
+        class Order
+          register :orders
+          aasm column: :status do
+            state :open
+          rescue StandardError
+            recover
+          end
+        end
+      RUBY
+
+      result = neutralizer.call(rescued_machine, keep_offset: rescued_machine.index(":status"))
+
+      expect(result).to eq(rescued_machine.sub("register :orders", "()"))
+    end
+
     it "neutralizes the whole machine when the offset is elsewhere" do
       result = neutralizer.call(src, keep_offset: src.index("validates"))
 
@@ -1088,6 +1113,145 @@ RSpec.describe Evilution::Integration::Loading::BodyCallNeutralizer do
         expect(result).not_to include("()end")
       end
 
+      it "blanks the call when its closing parenthesis follows the heredoc terminator" do
+        src = <<~RUBY
+          class Plugin
+            register(
+              <<~TEXT
+                payload
+              TEXT
+            )
+            def name = :plugin
+          end
+        RUBY
+
+        expect(neutralize(src)).to eq("class Plugin\n  ()\n\n\n\n\n  def name = :plugin\nend\n")
+      end
+
+      it "blanks a call with heredocs in both parts of a modifier if" do
+        src = <<~RUBY
+          module Foo
+            register(-> { consume(<<~BODY) if enabled(<<~CONDITION) })
+              body
+            BODY
+              condition
+            CONDITION
+          end
+        RUBY
+
+        expect(neutralize(src)).to eq("module Foo\n  ()\n\n\n\n\nend\n")
+      end
+
+      it "blanks a call with a nested heredoc followed by a sibling heredoc" do
+        src = <<~'RUBY'
+          module Foo
+            register(<<~OUTER, <<~NEXT)
+              #{consume(<<~INNER)}
+                nested payload
+              INNER
+              outer tail
+            OUTER
+              next payload
+            NEXT
+          end
+        RUBY
+
+        expect(neutralize(src)).to eq("module Foo\n  ()\n\n\n\n\n\n\n\nend\n")
+      end
+
+      it "preserves the line count when blanking an empty heredoc argument" do
+        src = <<~RUBY
+          module Foo
+            register(<<~TEXT)
+            TEXT
+          end
+        RUBY
+
+        expect(neutralize(src)).to eq("module Foo\n  ()\n\nend\n")
+      end
+
+      it "skips a call whose heredoc terminator is at the end of the file" do
+        src = <<~RUBY.chomp
+          module Foo; MESSAGE = <<~TEXT; register(<<~ENTRY); end
+            kept
+          TEXT
+            ignored
+          ENTRY
+        RUBY
+
+        result = neutralize(src)
+        namespace = Module.new
+        namespace.module_eval(result)
+
+        expect(namespace::Foo::MESSAGE).to eq("kept\n")
+        expect(result).to end_with("\nENTRY")
+        expect(result.lines.size).to eq(src.lines.size)
+      end
+
+      it "preserves a constant's heredoc inside a later call's source range" do
+        src = <<~RUBY.gsub("\n", "\r\n")
+          module Foo
+            MESSAGE = <<~TEXT; register(
+              text
+            TEXT
+              :entry)
+          end
+        RUBY
+
+        result = neutralize(src)
+        namespace = Module.new
+        namespace.module_eval(result)
+
+        expect(namespace::Foo::MESSAGE).to eq("text\n")
+        expect(result.lines.map { |line| line.end_with?("\r\n") }).to eq(Array.new(src.lines.size, true))
+      end
+
+      it "preserves code beside a heredoc opener in an ISO-8859-1 file read as UTF-8" do
+        src = <<~RUBY.encode(Encoding::ISO_8859_1).force_encoding(Encoding::UTF_8)
+          # encoding: ISO-8859-1
+          module Foo
+            register(<<~TEXT); LABEL = "café"
+              text
+            TEXT
+          end
+        RUBY
+
+        namespace = Module.new
+        namespace.module_eval(neutralize(src))
+
+        expect(namespace::Foo::LABEL).to eq("café".encode(Encoding::ISO_8859_1))
+      end
+
+      it "keeps the call at the mutation offset inside heredoc interpolation" do
+        src = <<~'RUBY'
+          MESSAGE = <<~TEXT
+            #{class Embedded
+              register :kept
+              register :other
+            end}
+          TEXT
+        RUBY
+
+        result = neutralizer.call(src, keep_offset: src.index(":kept"))
+
+        expect(result).to eq(src.sub("register :other", "()"))
+      end
+
+      it "keeps a call when the offset is in the indentation before its heredoc interpolation" do
+        src = <<~'RUBY'
+          class Order
+            register(<<~TEXT)
+              #{name}
+            TEXT
+            register :other
+          end
+        RUBY
+
+        result = neutralizer.call(src, keep_offset: src.index("    \#{name}"))
+
+        expect(result).to eq(src.sub("register :other", "()"))
+      end
+
       it "handles a multi-line heredoc body plus trailing call args together" do
         src = <<~SRC
           class Plugin
@@ -1111,7 +1275,7 @@ RSpec.describe Evilution::Integration::Loading::BodyCallNeutralizer do
 
       it "extends the replacement past a plain x-string (backtick) heredoc terminator" do
         # A `<<~`MARKER`` backtick heredoc argument is an XStringNode.
-        # HeredocEndCollector#visit_x_string_node must call record_if_heredoc
+        # HeredocCollector#visit_x_string_node must call record_if_heredoc
         # so the replacement reaches the `CMD` terminator; otherwise the
         # heredoc body lines and terminator are left orphaned after the `()`.
         src = "module Foo\n  " \
