@@ -38,6 +38,27 @@ RSpec.describe Evilution::Mutator::Operator::RegexpNamedGroupRename do
       expect(mutated_lines("  s.match(/(?'q'a)\\k'q'\\k<q+0>/)\n")).to eq(["s.match(/(?'_q'a)\\k'_q'\\k<_q+0>/)"])
     end
 
+    it "renames the reference in a conditional group" do
+      expect(mutated_lines("  s.match(/(?<a>x)?(?(<a>)y|z)/)\n")).to eq(
+        ["s.match(/(?<_a>x)?(?(<_a>)y|z)/)"]
+      )
+      expect(mutated_lines("  s.match(/(?'a'x)?(?('a')y|z)/)\n")).to eq(
+        ["s.match(/(?'_a'x)?(?('_a')y|z)/)"]
+      )
+    end
+
+    it "renames a relative reference in a conditional group" do
+      expect(mutated_lines("  s.match(/(?<a>x)?(?(<a+1>)y|z)/)\n")).to eq(
+        ["s.match(/(?<_a>x)?(?(<_a+1>)y|z)/)"]
+      )
+    end
+
+    it "produces a parseable mutant for a conditional group" do
+      muts = mutations_for("  s.match(/(?<a>x)?(?(<a>)y|z)/)\n")
+
+      expect(muts.map(&:parse_status).uniq).to eq([:ok])
+    end
+
     it "renames every group that shares a name in one mutant" do
       expect(mutated_lines("  s.match(/(?<n>a)|(?<n>b)/)\n")).to eq(["s.match(/(?<_n>a)|(?<_n>b)/)"])
     end

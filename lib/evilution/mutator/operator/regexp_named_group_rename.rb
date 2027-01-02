@@ -9,20 +9,23 @@ require_relative "../../ast/regexp_pattern"
 # the local variable that `/(?<user>...)/ =~ s` binds no longer find it. A survivor
 # means nothing outside the pattern reads the named capture.
 #
-# References inside the pattern (`\k<user>`, `\g<user>`, `\k<user+1>`) are
-# renamed along with the group, as is every group sharing the name, so the
-# pattern itself stays valid and only outside references break; with every
-# occurrence renamed together it always compiles. The new name is the old one
-# with an underscore in front, more if that name is taken. As with
-# RegexpCaptureToPassive, a regexp passed straight to `match?` or `!~` exposes
-# no captures and is skipped.
+# References inside the pattern (`\k<user>`, `\g<user>`, `\k<user+1>`,
+# `(?(<user>)...)`) are renamed along with the group, as is every group
+# sharing the name, so the pattern itself stays valid and only outside
+# references break; with every occurrence renamed together it always
+# compiles. The new name is the old one with an underscore in front, more if
+# that name is taken. As with RegexpCaptureToPassive, a regexp passed
+# straight to `match?` or `!~` exposes no captures and is skipped.
 class Evilution::Mutator::Operator::RegexpNamedGroupRename < Evilution::Mutator::Base
   CAPTURE_FREE_CALLS = %i[match? !~].freeze
   NAMED_GROUP_TOKENS = %i[named_ab named_sq].freeze
 
-  # `(?<name>` / `(?'name'`, and `\k<name>`, `\g'name'`, `\k<name+1>`.
+  # `(?<name>` / `(?'name'`, `\k<name>` / `\g'name'` / `\k<name+1>`,
+  # and a conditional's `<name>` / `'name'` / `<name+1>`.
   GROUP_NAME = /\A(\(\?[<'])([^>']+)([>'])\z/
   REFERENCE_NAME = /\A(\\[kg][<'])([^>'+-]+)(.*)\z/m
+  CONDITION_NAME = /\A([<'])([^>'+-]+)(.*)\z/m
+  NAME_PATTERNS = { group: GROUP_NAME, reference: REFERENCE_NAME, condition: CONDITION_NAME }.freeze
 
   def initialize(**options)
     super
@@ -63,8 +66,19 @@ class Evilution::Mutator::Operator::RegexpNamedGroupRename < Evilution::Mutator:
         [token, token.text[GROUP_NAME, 2], :group]
       elsif token.type == :backref && token.token.to_s.start_with?("name")
         [token, token.text[REFERENCE_NAME, 2], :reference]
+      elsif (name = condition_name(token))
+        [token, name, :condition]
       end
     end
+  end
+
+  # A conditional tests a group by name (`<name>`, `'name'`) or by number.
+  # Only the named forms are occurrences to rename; a numbered condition
+  # such as `1` does not match CONDITION_NAME.
+  def condition_name(token)
+    return unless token.type == :conditional && token.token == :condition
+
+    token.text[CONDITION_NAME, 2]
   end
 
   def free_name(name, taken)
@@ -100,7 +114,6 @@ class Evilution::Mutator::Operator::RegexpNamedGroupRename < Evilution::Mutator:
   end
 
   def renamed_text(text, kind, renamed)
-    pattern = kind == :group ? GROUP_NAME : REFERENCE_NAME
-    text.sub(pattern) { "#{Regexp.last_match(1)}#{renamed}#{Regexp.last_match(3)}" }
+    text.sub(NAME_PATTERNS.fetch(kind)) { "#{Regexp.last_match(1)}#{renamed}#{Regexp.last_match(3)}" }
   end
 end
